@@ -9,6 +9,8 @@ import {
   type LoginRateLimiter,
 } from "./lib/auth";
 import { DomainError } from "./lib/errors";
+import { getMcpConfig, type McpConfig } from "./mcp/config";
+import { mountMcp } from "./mcp/http";
 import { MAX_PG_INT } from "../../shared/src/schemas";
 import { createAssetRoutes } from "./routes/assets";
 import { createAuthRoutes } from "./routes/auth";
@@ -28,7 +30,13 @@ const APP_VERSION = process.env.APP_VERSION ?? "0.1.0";
 
 export function createApp(
   db: AppDb,
-  options: { secret?: string; rateLimiter?: LoginRateLimiter; logRequests?: boolean } = {},
+  options: {
+    secret?: string;
+    rateLimiter?: LoginRateLimiter;
+    logRequests?: boolean;
+    /** MCP endpoint settings; read from MCP_* env vars when omitted. */
+    mcp?: McpConfig;
+  } = {},
 ) {
   const app = new Hono();
   const secret = options.secret ?? getSessionSecret();
@@ -97,6 +105,10 @@ export function createApp(
       );
     }
   });
+
+  // Machine-to-machine endpoint for AI agents. Lives outside /api/*, so neither the CSRF guard
+  // nor the PIN cookie applies; it has its own Bearer-key middleware.
+  mountMcp(app, db, options.mcp ?? getMcpConfig());
 
   app.use("/api/*", createCsrfGuard());
   // Postgres ids are int4. A larger numeric path id would make the query throw (500), so reject

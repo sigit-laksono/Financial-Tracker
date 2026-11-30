@@ -16,6 +16,7 @@ import { debtTargetObligation, remainingPrincipal } from "./debtTarget";
 import { addMonthsToDate, ccCycleForDate, ccDueDateForCycle, jakartaToday, shiftMonth } from "./dates";
 import { ConflictError, NotFoundError, ValidationError } from "./errors";
 import { lockLedger } from "./ledgerLock";
+import type { TransactionSource } from "../../../shared/src/types";
 
 const ACCOUNT_COLORS = [
   "#00797a",
@@ -241,6 +242,9 @@ export async function settleObligations(
     recordSettlementTx?: boolean;
     note?: string;
     preventOverdraft?: boolean;
+    /** Idempotency key for the settlement transaction; a repeated call returns the first result. */
+    sourceRef?: string;
+    source?: TransactionSource;
   },
 ) {
   const recordTx = input.recordSettlementTx ?? true;
@@ -248,9 +252,30 @@ export async function settleObligations(
   if (ids.length === 0 && !input.ccCycleKey) {
     throw new ValidationError("Pilih minimal satu cicilan atau siklus tagihan CC.");
   }
+  const sourceRef = input.sourceRef?.trim() || null;
+  if (sourceRef && !recordTx) {
+    throw new ValidationError("Pelunasan dengan sourceRef wajib mencatat transaksi pembayaran.");
+  }
 
   return await db.transaction(async (tx) => {
     await lockLedger(tx);
+
+    if (sourceRef) {
+      const [existing] = await tx
+        .select({ id: transactions.id, amount: transactions.amount })
+        .from(transactions)
+        .where(eq(transactions.sourceRef, sourceRef))
+        .limit(1);
+      if (existing) {
+        return {
+          settledCount: 0,
+          totalAmount: existing.amount,
+          settlementTransactionId: existing.id as number | null,
+          closedAccountIds: [] as number[],
+          duplicate: true,
+        };
+      }
+    }
 
     const [payWallet] = await tx
       .select()
@@ -438,7 +463,8 @@ export async function settleObligations(
           installmentId: upcomingInstallments.length === 1 ? upcomingInstallments[0]!.id : null,
           debtAccountId: relatedAccounts[0]?.id ?? null,
           note: input.note?.trim() || null,
-          source: "manual",
+          source: input.source ?? "manual",
+          sourceRef,
         })
         .returning({ id: transactions.id });
       settlementTransactionId = createdTx?.id ?? null;
@@ -507,6 +533,7 @@ export async function settleObligations(
       totalAmount,
       settlementTransactionId,
       closedAccountIds,
+      duplicate: false,
     };
   });
 }

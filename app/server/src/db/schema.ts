@@ -178,7 +178,7 @@ export const transactions = pgTable(
     convertedAccountId: integer("converted_account_id"),
     installmentId: integer("installment_id"),
     debtAccountId: integer("debt_account_id").references(() => debtAccounts.id),
-    source: text("source", { enum: ["manual", "whatsapp", "import", "system"] })
+    source: text("source", { enum: ["manual", "whatsapp", "import", "system", "mcp"] })
       .notNull()
       .default("manual"),
     sourceRef: text("source_ref"),

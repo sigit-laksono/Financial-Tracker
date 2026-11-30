@@ -53,7 +53,7 @@ export const TRANSACTION_TYPES = [
 ] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
-export const TRANSACTION_SOURCES = ["manual", "whatsapp", "import", "system"] as const;
+export const TRANSACTION_SOURCES = ["manual", "whatsapp", "import", "system", "mcp"] as const;
 export type TransactionSource = (typeof TRANSACTION_SOURCES)[number];
 
 export const DEBT_DIRECTIONS = ["payable", "receivable"] as const;

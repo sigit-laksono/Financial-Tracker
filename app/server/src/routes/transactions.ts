@@ -1,15 +1,11 @@
-import { and, desc, eq, gte, inArray, isNull, like, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, isNull, like, ne, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { z } from "zod";
 import {
   convertSplitPaySchema,
   createTxSchema,
-  isoDateSchema,
-  MAX_PG_INT,
   transferSchema,
   updateTxSchema,
 } from "../../../shared/src/schemas";
-import { TRANSACTION_TYPES } from "../../../shared/src/types";
 import type { AppDb } from "../db";
 import {
   categories,
@@ -23,7 +19,7 @@ import {
 } from "../db/schema";
 import { recordAuditLog } from "../lib/auditService";
 import { getCreditCardLimitStatus } from "../lib/ccLimit";
-import { ccCycleForDate, periodBounds } from "../lib/dates";
+import { ccCycleForDate } from "../lib/dates";
 import { reopenDebtAccountsIfNeeded } from "../lib/debtEngine";
 import { ConflictError, NotFoundError, ValidationError } from "../lib/errors";
 import { lockLedger } from "../lib/ledgerLock";
@@ -33,24 +29,17 @@ import {
   createTransferWithOptionalFee,
   getSettings,
 } from "../lib/ledger";
-
-const listQuerySchema = z.object({
-  start: isoDateSchema.optional(),
-  end: isoDateSchema.optional(),
-  walletId: z.coerce.number().int().positive().max(MAX_PG_INT).optional(),
-  type: z.enum(TRANSACTION_TYPES).optional(),
-  category: z.string().trim().min(1).max(60).optional(),
-  search: z.string().trim().max(120).optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
-  cursorDate: isoDateSchema.optional(),
-  cursorId: z.coerce.number().int().positive().max(MAX_PG_INT).optional(),
-});
+import {
+  createTransaction,
+  listTransactions,
+  listTransactionsQuerySchema,
+} from "../lib/transactionService";
 
 export function createTransactionRoutes(db: AppDb) {
   const router = new Hono();
 
   router.get("/", async (c) => {
-    const parsed = listQuerySchema.safeParse({
+    const parsed = listTransactionsQuerySchema.safeParse({
       start: c.req.query("start") || undefined,
       end: c.req.query("end") || undefined,
       walletId: c.req.query("walletId") || undefined,
@@ -68,164 +57,7 @@ export function createTransactionRoutes(db: AppDb) {
       );
     }
 
-    const q = parsed.data;
-    const baseFilters: SQL[] = [];
-    if (q.start) baseFilters.push(gte(transactions.transactionDate, q.start));
-    if (q.end) baseFilters.push(lte(transactions.transactionDate, q.end));
-    if (q.walletId) {
-      baseFilters.push(
-        or(eq(transactions.walletId, q.walletId), eq(transactions.toWalletId, q.walletId))!,
-      );
-    }
-    if (q.type) baseFilters.push(eq(transactions.type, q.type));
-    if (q.category) baseFilters.push(eq(transactions.category, q.category));
-    if (q.search) {
-      const pattern = `%${q.search.toLowerCase()}%`;
-      baseFilters.push(
-        or(
-          sql`LOWER(${transactions.merchant}) LIKE ${pattern}`,
-          sql`LOWER(${transactions.category}) LIKE ${pattern}`,
-          sql`LOWER(COALESCE(${transactions.note}, '')) LIKE ${pattern}`,
-        )!,
-      );
-    }
-
-    const whereBase = baseFilters.length > 0 ? and(...baseFilters) : undefined;
-    const cursorFilter =
-      q.cursorDate && q.cursorId
-        ? or(
-            lt(transactions.transactionDate, q.cursorDate),
-            and(eq(transactions.transactionDate, q.cursorDate), lt(transactions.id, q.cursorId)),
-          )
-        : undefined;
-    const wherePaginated =
-      whereBase && cursorFilter ? and(whereBase, cursorFilter) : (cursorFilter ?? whereBase);
-
-    const [walletRows, settings, countRow, rows] = await Promise.all([
-      db.select().from(wallets),
-      getSettings(db),
-      db.select({ count: sql<number>`COUNT(*)` }).from(transactions).where(whereBase),
-      db
-        .select()
-        .from(transactions)
-        .where(wherePaginated)
-        .orderBy(desc(transactions.transactionDate), desc(transactions.id))
-        .limit(q.limit + 1),
-    ]);
-
-    const hasMore = rows.length > q.limit;
-    const pageRows = hasMore ? rows.slice(0, q.limit) : rows;
-    const lastRow = pageRows[pageRows.length - 1];
-    const nextCursor =
-      hasMore && lastRow ? { cursorDate: lastRow.transactionDate, cursorId: lastRow.id } : null;
-
-    const walletById = new Map(walletRows.map((w) => [w.id, w]));
-    const ccWallets = walletRows.filter((w) => w.type === "credit_card");
-    const ccWalletMap = new Map(ccWallets.map((w) => [w.id, w]));
-
-    const unbilledStartByWalletId = new Map<number, string>();
-    if (q.end) {
-      for (const card of ccWallets) {
-        const cutoff = card.cutoffDay ?? settings.cardCutoffDay;
-        const endCcCycle = ccCycleForDate(q.end, cutoff);
-        const endCcBounds = periodBounds(endCcCycle, "cc", settings.gajianStartDay, cutoff);
-        if (q.end < endCcBounds.end) {
-          const startKey = q.start && endCcBounds.start < q.start ? q.start : endCcBounds.start;
-          unbilledStartByWalletId.set(card.id, startKey);
-        }
-      }
-    }
-
-    const pageTxIds = pageRows.map((tx) => tx.id);
-    const transferGroupIds = pageRows
-      .map((tx) => tx.transferGroupId)
-      .filter((gid): gid is string => Boolean(gid));
-
-    const [splitRows, feeRows] = await Promise.all([
-      pageTxIds.length > 0
-        ? db
-            .select()
-            .from(transactionSplits)
-            .where(inArray(transactionSplits.transactionId, pageTxIds))
-        : [],
-      transferGroupIds.length > 0
-        ? db
-            .select()
-            .from(transactions)
-            .where(
-              and(
-                inArray(transactions.transferGroupId, transferGroupIds),
-                eq(transactions.type, "expense"),
-                eq(transactions.category, "Biaya Bank"),
-              ),
-            )
-        : [],
-    ]);
-
-    const splitsByTxId = new Map<
-      number,
-      Array<{
-        id: number;
-        category: string;
-        categoryId: number | null;
-        amount: number;
-        note: string | null;
-      }>
-    >();
-    for (const s of splitRows) {
-      const arr = splitsByTxId.get(s.transactionId) ?? [];
-      arr.push({
-        id: s.id,
-        category: s.category,
-        categoryId: s.categoryId,
-        amount: s.amount,
-        note: s.note,
-      });
-      splitsByTxId.set(s.transactionId, arr);
-    }
-
-    const feeByGroupId = new Map<string, { id: number; amount: number }>();
-    for (const f of feeRows) {
-      if (f.transferGroupId) {
-        feeByGroupId.set(f.transferGroupId, { id: f.id, amount: f.amount });
-      }
-    }
-
-    const items = pageRows.map((tx) => {
-      const srcWallet = walletById.get(tx.walletId);
-      const dstWallet = tx.toWalletId ? walletById.get(tx.toWalletId) : null;
-      const card = ccWalletMap.get(tx.walletId);
-      const cardUnbilledStartKey = card ? unbilledStartByWalletId.get(card.id) : null;
-      const isUnbilledCc = Boolean(
-        card &&
-          cardUnbilledStartKey &&
-          tx.type === "expense" &&
-          !tx.isConvertedToInstallment &&
-          tx.transactionDate >= cardUnbilledStartKey &&
-          (!q.end || tx.transactionDate <= q.end),
-      );
-      const linkedFeeTransaction =
-        tx.transferGroupId && tx.type === "transfer"
-          ? (feeByGroupId.get(tx.transferGroupId) ?? null)
-          : null;
-      return {
-        ...tx,
-        walletName: srcWallet?.name ?? "Dompet",
-        walletType: srcWallet?.type ?? "bank",
-        toWalletName: dstWallet?.name ?? null,
-        isUnbilledCc,
-        splits: splitsByTxId.get(tx.id) ?? undefined,
-        linkedFeeTransaction,
-        createdAt: tx.createdAt.toISOString(),
-        updatedAt: tx.updatedAt.toISOString(),
-      };
-    });
-
-    return c.json({
-      items,
-      nextCursor,
-      totalCount: Number(countRow[0]?.count ?? 0),
-    });
+    return c.json(await listTransactions(db, parsed.data));
   });
 
   router.get("/quick-presets", async (c) => {
@@ -405,127 +237,11 @@ export function createTransactionRoutes(db: AppDb) {
       );
     }
 
-    const [wallet] = await db
-      .select()
-      .from(wallets)
-      .where(eq(wallets.id, parsed.data.walletId))
-      .limit(1);
-    if (!wallet) return c.json({ error: "Dompet tidak ditemukan." }, 404);
-    if (wallet.type === "credit_card" && parsed.data.type === "income") {
-      return c.json({ error: "Pemasukan tidak dapat dicatat ke dompet kartu kredit." }, 400);
+    const result = await createTransaction(db, parsed.data);
+    if (result.duplicate) {
+      return c.json({ ok: true, id: result.id, duplicate: true });
     }
-
-    const allCats = await db.select().from(categories).where(eq(categories.type, parsed.data.type));
-    const matchedCategory = allCats.find(
-      (cat) => cat.name.trim().toLowerCase() === parsed.data.category.toLowerCase(),
-    );
-    if (!matchedCategory) {
-      return c.json({ error: "Kategori tidak ditemukan untuk tipe transaksi ini." }, 400);
-    }
-
-    const splits = parsed.data.splits;
-    if (splits && splits.length > 0) {
-      const sumSplits = splits.reduce((sum, s) => sum + s.amount, 0);
-      if (sumSplits !== parsed.data.amount) {
-        return c.json(
-          { error: "Total pecahan kategori harus sama persis dengan nominal transaksi." },
-          400,
-        );
-      }
-      for (const s of splits) {
-        const found = allCats.find(
-          (cat) => cat.name.trim().toLowerCase() === s.category.trim().toLowerCase(),
-        );
-        if (!found) {
-          return c.json(
-            { error: `Kategori '${s.category}' tidak ditemukan untuk tipe transaksi ini.` },
-            400,
-          );
-        }
-      }
-    }
-
-    const firstSplit = splits && splits.length > 0 ? splits[0] : undefined;
-    const primaryCategory = firstSplit ? firstSplit.category : matchedCategory.name;
-    const primaryCategoryId = firstSplit
-      ? (allCats.find(
-          (cat) => cat.name.trim().toLowerCase() === firstSplit.category.trim().toLowerCase(),
-        )?.id ?? matchedCategory.id)
-      : matchedCategory.id;
-
-    const sourceRef = parsed.data.sourceRef?.trim() || null;
-    const settings = await getSettings(db);
-    const cutoff = wallet.cutoffDay ?? settings.cardCutoffDay;
-    const ccCycleKey =
-      wallet.type === "credit_card" ? ccCycleForDate(parsed.data.transactionDate, cutoff) : null;
-
-    const insertedId = await db.transaction(async (tx) => {
-      await lockLedger(tx);
-      if (parsed.data.type === "expense" && wallet.type === "credit_card") {
-        const limitStatus = await getCreditCardLimitStatus(tx, wallet.id);
-        if (parsed.data.amount > limitStatus.availableLimit) {
-          throw new ValidationError(
-            `Transaksi melebihi sisa limit ${limitStatus.walletName} (Sisa limit: Rp${limitStatus.availableLimit.toLocaleString("id-ID")}, Terpakai: Rp${limitStatus.limitUsed.toLocaleString("id-ID")} dari Rp${limitStatus.creditLimit.toLocaleString("id-ID")}).`,
-          );
-        }
-      }
-
-      const [inserted] = await tx
-        .insert(transactions)
-        .values({
-          type: parsed.data.type,
-          merchant: parsed.data.merchant,
-          amount: parsed.data.amount,
-          transactionDate: parsed.data.transactionDate,
-          category: primaryCategory,
-          categoryId: primaryCategoryId,
-          walletId: wallet.id,
-          note: parsed.data.note?.trim() || null,
-          ccCycleKey,
-          source: parsed.data.source,
-          sourceRef,
-        })
-        .onConflictDoNothing({ target: transactions.sourceRef })
-        .returning({ id: transactions.id });
-
-      if (!inserted) return null;
-
-      if (splits && splits.length > 0) {
-        for (const s of splits) {
-          const cat = allCats.find(
-            (c) => c.name.trim().toLowerCase() === s.category.trim().toLowerCase(),
-          );
-          await tx
-            .insert(transactionSplits)
-            .values({
-              transactionId: inserted.id,
-              category: cat?.name ?? s.category,
-              categoryId: cat?.id ?? null,
-              amount: s.amount,
-              note: s.note?.trim() || null,
-            });
-        }
-      }
-
-      return inserted.id;
-    });
-
-    if (insertedId) {
-      return c.json({ ok: true, id: insertedId, duplicate: false }, 201);
-    }
-
-    if (sourceRef) {
-      const [existing] = await db
-        .select({ id: transactions.id })
-        .from(transactions)
-        .where(eq(transactions.sourceRef, sourceRef))
-        .limit(1);
-      if (existing) {
-        return c.json({ ok: true, id: existing.id, duplicate: true });
-      }
-    }
-
-    return c.json({ error: "Gagal menyimpan transaksi." }, 500);
+    return c.json({ ok: true, id: result.id, duplicate: false }, 201);
   });
 
   router.post("/transfer", async (c) => {

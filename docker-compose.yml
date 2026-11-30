@@ -15,6 +15,10 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET (min 32 chars) in .env}
       TRUST_PROXY: ${TRUST_PROXY:-true}
       APP_VERSION: ${APP_VERSION:-0.1.0}
+      MCP_ENABLED: ${MCP_ENABLED:-false}
+      MCP_READ_ONLY: ${MCP_READ_ONLY:-true}
+      MCP_API_KEY: ${MCP_API_KEY:-}
+      MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
     ports:
       - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-3001}:3001"
 

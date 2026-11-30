@@ -6,31 +6,15 @@ import {
   updateRecurringRuleSchema,
 } from "../../../shared/src/schemas";
 import type { AppDb } from "../db";
-import { categories, recurringRules, transactions, wallets } from "../db/schema";
+import { categories, recurringRules, wallets } from "../db/schema";
 import { recordAuditLog } from "../lib/auditService";
-import { getCreditCardLimitStatus } from "../lib/ccLimit";
-import { ccCycleForDate, jakartaToday, periodForDate } from "../lib/dates";
-import { ValidationError } from "../lib/errors";
-import { lockLedger } from "../lib/ledgerLock";
-import { getSettings } from "../lib/settingsService";
+import { listRecurringRules, payRecurringRule } from "../lib/recurringService";
 
 export function createRecurringRoutes(db: AppDb) {
   const router = new Hono();
 
   router.get("/", async (c) => {
-    const [rules, allWallets] = await Promise.all([
-      db.select().from(recurringRules).orderBy(recurringRules.dueDay),
-      db.select().from(wallets),
-    ]);
-    const walletMap = new Map(allWallets.map((w) => [w.id, w.name]));
-
-    const items = rules.map((r) => ({
-      ...r,
-      walletName: walletMap.get(r.walletId) ?? "Dompet",
-      createdAt: r.createdAt.toISOString(),
-    }));
-
-    return c.json({ rules: items });
+    return c.json({ rules: await listRecurringRules(db) });
   });
 
   router.post("/", async (c) => {
@@ -223,106 +207,15 @@ export function createRecurringRoutes(db: AppDb) {
       );
     }
 
-    const [rule] = await db.select().from(recurringRules).where(eq(recurringRules.id, id)).limit(1);
-    if (!rule) return c.json({ error: "Aturan tagihan rutin tidak ditemukan." }, 404);
-    if (!rule.isActive) {
-      return c.json({ error: "Aturan tagihan rutin sudah dinonaktifkan." }, 400);
-    }
-
-    const today = jakartaToday();
-    const settings = await getSettings(db);
-    const targetPeriod =
-      parsed.data.period ??
-      periodForDate(today, "gajian", settings.gajianStartDay, settings.cardCutoffDay);
-
-    const sourceRef = `recurring-${rule.id}-${targetPeriod}`;
-    const payWalletId = parsed.data.walletId ?? rule.walletId;
-    const [wallet] = await db.select().from(wallets).where(eq(wallets.id, payWalletId)).limit(1);
-    if (!wallet) return c.json({ error: "Dompet pembayaran tidak ditemukan." }, 404);
-    if (!wallet.isActive) {
-      return c.json({ error: "Dompet pembayaran sedang tidak aktif." }, 400);
-    }
-
-    const txDate = parsed.data.transactionDate ?? today;
-    const payAmount = parsed.data.amount ?? rule.amount;
-    const ccCycleKey =
-      wallet.type === "credit_card"
-        ? ccCycleForDate(txDate, wallet.cutoffDay ?? settings.cardCutoffDay)
-        : null;
-
-    const result = await db.transaction(async (tx) => {
-      await lockLedger(tx);
-      const [existingTx] = await tx
-        .select({ id: transactions.id })
-        .from(transactions)
-        .where(eq(transactions.sourceRef, sourceRef))
-        .limit(1);
-
-      if (existingTx) {
-        return { alreadyPaid: true as const, transactionId: existingTx.id };
-      }
-
-      if (wallet.type === "credit_card") {
-        const limitStatus = await getCreditCardLimitStatus(tx, wallet.id);
-        if (payAmount > limitStatus.availableLimit) {
-          throw new ValidationError(
-            `Tagihan melebihi sisa limit ${limitStatus.walletName} (Sisa limit: Rp${limitStatus.availableLimit.toLocaleString("id-ID")}).`,
-          );
-        }
-      }
-
-      const [insertedTx] = await tx
-        .insert(transactions)
-        .values({
-          type: "expense",
-          merchant: rule.merchant,
-          amount: payAmount,
-          transactionDate: txDate,
-          category: rule.category,
-          categoryId: rule.categoryId,
-          walletId: wallet.id,
-          ccCycleKey,
-          note: parsed.data.note?.trim() || `Pembayaran tagihan rutin periode ${targetPeriod}`,
-          source: "system",
-          sourceRef,
-        })
-        .onConflictDoNothing({ target: transactions.sourceRef })
-        .returning({ id: transactions.id });
-
-      if (!insertedTx) {
-        const [conflictTx] = await tx
-          .select({ id: transactions.id })
-          .from(transactions)
-          .where(eq(transactions.sourceRef, sourceRef))
-          .limit(1);
-        return { alreadyPaid: true as const, transactionId: conflictTx!.id };
-      }
-
-      await tx
-        .update(recurringRules)
-        .set({ lastPaidPeriod: targetPeriod })
-        .where(eq(recurringRules.id, id));
-
-      return { alreadyPaid: false as const, transactionId: insertedTx.id };
-    });
-
-    if (result.alreadyPaid) {
-      return c.json({
-        ok: true,
-        alreadyPaid: true,
-        transactionId: result.transactionId,
-        period: targetPeriod,
-      });
-    }
-
+    const result = await payRecurringRule(db, id, parsed.data);
     return c.json(
       {
         ok: true,
-        alreadyPaid: false,
+        alreadyPaid: result.alreadyPaid,
         transactionId: result.transactionId,
-        period: targetPeriod,
+        period: result.period,
       },
-      201,
+      result.alreadyPaid ? 200 : 201,
     );
   });
 

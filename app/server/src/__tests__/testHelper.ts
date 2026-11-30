@@ -31,7 +31,9 @@ const migrationSql = readFileSync(
 
 export async function setupTestContext(options: { seed?: boolean } = {}): Promise<TestContext> {
   const schemaName = `test_${crypto.randomUUID().replace(/-/g, "")}`;
-  const adminClient = postgres(TEST_DATABASE_URL, { max: 1, onnotice: () => {} });
+  // Many tests never call cleanup(), so idle connections must close on their own; otherwise a
+  // full run exhausts Postgres' max_connections. postgres.js reconnects when cleanup() needs it.
+  const adminClient = postgres(TEST_DATABASE_URL, { max: 1, idle_timeout: 2, onnotice: () => {} });
   await adminClient.unsafe(`CREATE SCHEMA ${schemaName};`);
 
   const separator = TEST_DATABASE_URL.includes("?") ? "&" : "?";
@@ -39,7 +41,7 @@ export async function setupTestContext(options: { seed?: boolean } = {}): Promis
 
   const client = postgres(urlWithSearchPath, {
     max: 5,
-    idle_timeout: 10,
+    idle_timeout: 2,
     onnotice: () => {},
   });
 

@@ -5,6 +5,7 @@ import { recordAuditLog } from "./auditService";
 import { jakartaToday } from "./dates";
 import { NotFoundError, ValidationError } from "./errors";
 import { lockLedger } from "./ledgerLock";
+import type { TransactionSource } from "../../../shared/src/types";
 
 export type TxOrDb = AppDb | Parameters<Parameters<AppDb["transaction"]>[0]>[0];
 
@@ -42,13 +43,45 @@ export async function createTransferWithOptionalFee(
     merchant?: string;
     note?: string;
     preventOverdraft?: boolean;
+    /** Idempotency key stored on the transfer row; a repeated call returns the first transfer. */
+    sourceRef?: string;
+    source?: TransactionSource;
   },
 ) {
   if (input.fromWalletId === input.toWalletId) {
     throw new ValidationError("Dompet asal dan tujuan tidak boleh sama.");
   }
+  const sourceRef = input.sourceRef?.trim() || null;
+  const source = input.source ?? "manual";
   return await db.transaction(async (tx) => {
     await lockLedger(tx);
+    if (sourceRef) {
+      const [existing] = await tx
+        .select({ id: transactions.id, transferGroupId: transactions.transferGroupId })
+        .from(transactions)
+        .where(eq(transactions.sourceRef, sourceRef))
+        .limit(1);
+      if (existing) {
+        const [fee] = existing.transferGroupId
+          ? await tx
+              .select({ id: transactions.id })
+              .from(transactions)
+              .where(
+                and(
+                  eq(transactions.transferGroupId, existing.transferGroupId),
+                  eq(transactions.type, "expense"),
+                ),
+              )
+              .limit(1)
+          : [];
+        return {
+          transferId: existing.id,
+          feeTransactionId: fee?.id ?? null,
+          transferGroupId: existing.transferGroupId ?? "",
+          duplicate: true,
+        };
+      }
+    }
     const [srcWallet] = await tx
       .select()
       .from(wallets)
@@ -89,7 +122,8 @@ export async function createTransferWithOptionalFee(
         toWalletId: dstWallet.id,
         transferGroupId,
         note: input.note?.trim() || null,
-        source: "manual",
+        source,
+        sourceRef,
       })
       .returning({ id: transactions.id });
 
@@ -113,13 +147,13 @@ export async function createTransferWithOptionalFee(
           walletId: srcWallet.id,
           transferGroupId,
           note: `Biaya admin untuk transfer Rp${input.amount.toLocaleString("id-ID")}`,
-          source: "manual",
+          source,
         })
         .returning({ id: transactions.id });
       feeTransactionId = feeRow?.id ?? null;
     }
 
-    return { transferId: transferRow!.id, feeTransactionId, transferGroupId };
+    return { transferId: transferRow!.id, feeTransactionId, transferGroupId, duplicate: false };
   });
 }
 
