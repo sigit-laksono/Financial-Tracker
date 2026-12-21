@@ -14,8 +14,8 @@ const INSTRUCTIONS = `Server ini membaca dan mencatat keuangan pribadi satu peng
 const SERVER_VERSION = process.env.APP_VERSION ?? "0.1.0";
 
 /**
- * Builds the MCP server. Destructive or administrative features (reset, import, PIN/auth,
- * settings, edit/delete) are never registered. Write tools are skipped entirely in read-only mode.
+ * Builds the MCP server. Administrative or bulk features (reset, import, PIN/auth,
+ * settings) are never registered. Write tools are skipped entirely in read-only mode.
  */
 export function createMcpServer(db: AppDb, options: { readOnly: boolean }): McpServer {
   const server = new McpServer(

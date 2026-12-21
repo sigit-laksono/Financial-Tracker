@@ -230,6 +230,7 @@ export function createWalletRoutes(db: AppDb) {
               .select({
                 id: transactions.id,
                 transactionDate: transactions.transactionDate,
+                postingDate: transactions.postingDate,
                 ccCycleKey: transactions.ccCycleKey,
               })
               .from(transactions)
@@ -258,7 +259,7 @@ export function createWalletRoutes(db: AppDb) {
             ) {
               continue;
             }
-            const nextCycle = ccCycleForDate(txRow.transactionDate, nextCutoff);
+            const nextCycle = ccCycleForDate(txRow.postingDate ?? txRow.transactionDate, nextCutoff);
             if (nextCycle !== txRow.ccCycleKey) {
               await tx
                 .update(transactions)

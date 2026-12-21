@@ -1,14 +1,16 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { and, desc, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { isoDateSchema, MAX_PG_INT, yearMonthSchema } from "../../../shared/src/schemas";
 import { CYCLE_MODES, TRANSACTION_TYPES } from "../../../shared/src/types";
 import type { AppDb } from "../db";
+import { auditLogs } from "../db/schema";
 import { getBudgetSummary } from "../lib/budgetService";
 import { getNetWorthSummary } from "../lib/catalogService";
 import { buildDashboardData, buildDebtsData } from "../lib/dashboardQuery";
 import { listGoals } from "../lib/goalService";
 import { currentRecurringPeriod, listRecurringRules } from "../lib/recurringService";
-import { listTransactions } from "../lib/transactionService";
+import { getTransactionById, listTransactions } from "../lib/transactionService";
 import { runTool } from "./errors";
 import { categoriesView, walletsView } from "./views";
 
@@ -94,8 +96,12 @@ export function registerReadTools(server: McpServer, db: AppDb) {
             id: t.id,
             type: t.type,
             transactionDate: t.transactionDate,
+            postingDate: t.postingDate,
             merchant: t.merchant,
             amount: t.amount,
+            originalAmount: t.originalAmount,
+            currency: t.currency,
+            exchangeRate: t.exchangeRate,
             category: t.category,
             walletId: t.walletId,
             walletName: t.walletName,
@@ -110,6 +116,20 @@ export function registerReadTools(server: McpServer, db: AppDb) {
           })),
         };
       }),
+  );
+
+  server.registerTool(
+    "get_transaction",
+    {
+      title: "Detail transaksi",
+      description:
+        "Mengambil detail lengkap satu transaksi berdasarkan id (termasuk nominal, tanggal, dompet, kategori, catatan, pecahan kategori/splits, biaya admin transfer terkait, dan siklus kartu kredit). Gunakan untuk verifikasi sebelum mengubah atau menghapus transaksi.",
+      inputSchema: {
+        id: idSchema.describe("id transaksi dari list_transactions."),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => runTool(() => getTransactionById(db, args.id)),
   );
 
   server.registerTool(
@@ -280,5 +300,72 @@ export function registerReadTools(server: McpServer, db: AppDb) {
       annotations: READ_ONLY,
     },
     () => runTool(() => categoriesView(db)),
+  );
+
+  server.registerTool(
+    "list_audit_logs",
+    {
+      title: "Riwayat perubahan (audit log)",
+      description:
+        "Menampilkan riwayat perubahan data (create, update, delete, maupun aksi dari MCP seperti mcp_update_transaction) terbaru lebih dulu, lengkap dengan snapshot before/after dan waktu perubahan.",
+      inputSchema: {
+        entityType: z
+          .string()
+          .trim()
+          .min(1)
+          .max(60)
+          .optional()
+          .describe("Filter jenis entitas (mis. 'transaction', 'debt_account', 'recurring_rule')."),
+        entityId: idSchema.optional().describe("Filter id entitas tertentu."),
+        action: z
+          .string()
+          .trim()
+          .min(1)
+          .max(60)
+          .optional()
+          .describe("Filter nama aksi (mis. 'update', 'delete', 'mcp_update_transaction')."),
+        limit: z.number().int().min(1).max(100).default(30),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) =>
+      runTool(async () => {
+        const filters: SQL[] = [];
+        if (args.entityType) filters.push(eq(auditLogs.entityType, args.entityType));
+        if (args.entityId) filters.push(eq(auditLogs.entityId, args.entityId));
+        if (args.action) filters.push(eq(auditLogs.action, args.action));
+        const whereClause = filters.length > 0 ? and(...filters) : undefined;
+        const rows = await db
+          .select()
+          .from(auditLogs)
+          .where(whereClause)
+          .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+          .limit(args.limit);
+        return {
+          items: rows.map((r) => {
+            let before: unknown = null;
+            let after: unknown = null;
+            try {
+              if (r.beforeJson) before = JSON.parse(r.beforeJson);
+            } catch {
+              before = r.beforeJson;
+            }
+            try {
+              if (r.afterJson) after = JSON.parse(r.afterJson);
+            } catch {
+              after = r.afterJson;
+            }
+            return {
+              id: r.id,
+              entityType: r.entityType,
+              entityId: r.entityId,
+              action: r.action,
+              before,
+              after,
+              createdAt: r.createdAt.toISOString(),
+            };
+          }),
+        };
+      }),
   );
 }

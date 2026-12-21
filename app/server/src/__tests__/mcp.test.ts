@@ -13,6 +13,8 @@ const READ_TOOLS = [
   "get_budget_summary",
   "get_financial_overview",
   "get_net_worth_summary",
+  "get_transaction",
+  "list_audit_logs",
   "list_categories",
   "list_debts_and_installments",
   "list_goals",
@@ -22,10 +24,16 @@ const READ_TOOLS = [
 ];
 const WRITE_TOOLS = [
   "contribute_goal",
+  "create_debt",
+  "create_recurring_bill",
+  "delete_transaction",
   "pay_recurring_bill",
   "record_transaction",
+  "record_transactions_batch",
   "settle_debt",
   "transfer_funds",
+  "update_recurring_bill",
+  "update_transaction",
 ];
 
 async function connect(db: AppDb, readOnly = false) {
@@ -92,10 +100,12 @@ describe("MCP server: contract", () => {
       const record = tools.find((t) => t.name === "record_transaction")!;
       expect(record.inputSchema.required).toContain("idempotencyKey");
       expect(record.annotations?.readOnlyHint).toBe(false);
-      // Nothing destructive or administrative is exposed.
+      // Nothing administrative or bulk is exposed; delete_transaction is explicitly marked destructive.
       for (const name of tools.map((t) => t.name)) {
-        expect(name).not.toMatch(/reset|import|pin|auth|delete|setting/);
+        expect(name).not.toMatch(/reset|import|pin|auth|setting/);
       }
+      const delTool = tools.find((t) => t.name === "delete_transaction")!;
+      expect(delTool.annotations?.destructiveHint).toBe(true);
       await rw.close();
     } finally {
       await ctx.cleanup();
@@ -430,6 +440,185 @@ describe("MCP server: write tools", () => {
       });
       expect(full.isError).toBe(false);
       expect(full.data.settledCount).toBe(1);
+      await close();
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it("gets, partially updates, and deletes a transaction with audit logs", async () => {
+    const ctx = await setupTestContext();
+    try {
+      const bca = await fund(ctx.db, "bca", 5_000_000);
+      const { client, close } = await connect(ctx.db);
+      const today = jakartaToday();
+
+      const rec = await call(client, "record_transaction", {
+        idempotencyKey: "tx-crud-01",
+        type: "expense",
+        merchant: "Famous Amos",
+        amount: 120_000,
+        category: "Makanan & Minuman",
+        walletId: bca.id,
+        transactionDate: today,
+        note: "Estimasi kurs",
+      });
+      expect(rec.isError).toBe(false);
+      const txId = rec.data.id as number;
+
+      const got = await call(client, "get_transaction", { id: txId });
+      expect(got.isError).toBe(false);
+      expect(got.data.merchant).toBe("Famous Amos");
+      expect(got.data.amount).toBe(120_000);
+
+      const upd = await call(client, "update_transaction", {
+        id: txId,
+        amount: 131_842,
+        note: "Koreksi invoice",
+      });
+      expect(upd.isError).toBe(false);
+      expect(upd.data.ok).toBe(true);
+
+      const gotAfter = await call(client, "get_transaction", { id: txId });
+      expect(gotAfter.data.amount).toBe(131_842);
+      expect(gotAfter.data.note).toBe("Koreksi invoice");
+      expect(gotAfter.data.merchant).toBe("Famous Amos");
+
+      const del = await call(client, "delete_transaction", { id: txId });
+      expect(del.isError).toBe(false);
+      expect(del.data.ok).toBe(true);
+
+      const missing = await call(client, "get_transaction", { id: txId });
+      expect(missing.isError).toBe(true);
+
+      const logs = await ctx.db
+        .select()
+        .from(auditLogs)
+        .where(and(eq(auditLogs.entityType, "transaction"), eq(auditLogs.entityId, txId)));
+      expect(logs.map((l) => l.action)).toEqual([
+        "mcp_record_transaction",
+        "mcp_update_transaction",
+        "mcp_delete_transaction",
+      ]);
+      await close();
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it("creates a debt account with installment schedule", async () => {
+    const ctx = await setupTestContext();
+    try {
+      const { client, close } = await connect(ctx.db);
+      const res = await call(client, "create_debt", {
+        name: "LOAN0030 Trip Malaysia",
+        lender: "Bank Mandiri",
+        kind: "loan",
+        direction: "payable",
+        initialBalance: 6_000_000,
+        installmentCount: 3,
+        installmentAmount: 2_000_000,
+        firstDueDate: "2026-06-01",
+        paymentMethod: "Auto-debit",
+      });
+      expect(res.isError).toBe(false);
+      expect(res.data.ok).toBe(true);
+      expect(res.data.installmentCount).toBe(3);
+
+      const debts = await call(client, "list_debts_and_installments", { includeClosed: false });
+      expect(debts.isError).toBe(false);
+      const created = debts.data.accounts.find(
+        (a: { id: number }) => a.id === res.data.accountId,
+      );
+      expect(created?.name).toBe("LOAN0030 Trip Malaysia");
+      await close();
+    } finally {
+      await ctx.cleanup();
+    }
+  });
+
+  it("supports postingDate CC cycle, FX fields, duplicate warning, batch, recurring CRUD, and audit logs", async () => {
+    const ctx = await setupTestContext();
+    try {
+      const bca = await fund(ctx.db, "bca", 10_000_000);
+      const cc = await walletByKey(ctx.db, "cc_mandiri");
+      const { client, close } = await connect(ctx.db);
+
+      const ccTx = await call(client, "record_transaction", {
+        idempotencyKey: "tx-fx-post-01",
+        type: "expense",
+        merchant: "Google One",
+        amount: 43_000,
+        originalAmount: 12.0,
+        currency: "MYR",
+        exchangeRate: 3583.33,
+        category: "Tagihan & Langganan",
+        walletId: cc.id,
+        transactionDate: "2026-11-18",
+        postingDate: "2026-11-22",
+      });
+      expect(ccTx.isError).toBe(false);
+      const gotCc = await call(client, "get_transaction", { id: ccTx.data.id });
+      expect(gotCc.data.postingDate).toBe("2026-11-22");
+      expect(gotCc.data.currency).toBe("MYR");
+      expect(gotCc.data.ccCycleKey).toBe(ccCycleForDate("2026-11-22", cc.cutoffDay ?? 20));
+
+      const dupWarn = await call(client, "record_transaction", {
+        idempotencyKey: "tx-fx-post-02",
+        type: "expense",
+        merchant: "Google One",
+        amount: 43_000,
+        category: "Tagihan & Langganan",
+        walletId: cc.id,
+        transactionDate: "2026-11-18",
+      });
+      expect(dupWarn.isError).toBe(false);
+      expect(dupWarn.data.duplicateWarning).toBe(true);
+
+      const batch = await call(client, "record_transactions_batch", {
+        items: [
+          {
+            idempotencyKey: "batch-item-01",
+            type: "expense",
+            merchant: "Padini",
+            amount: 250_000,
+            category: "Belanja",
+            walletId: bca.id,
+            transactionDate: "2026-11-19",
+          },
+          {
+            idempotencyKey: "batch-item-02",
+            type: "expense",
+            merchant: "Grab",
+            amount: 35_000,
+            category: "Transportasi",
+            walletId: bca.id,
+            transactionDate: "2026-11-19",
+          },
+        ],
+      });
+      expect(batch.isError).toBe(false);
+      expect(batch.data.succeeded).toBe(2);
+
+      const recBill = await call(client, "create_recurring_bill", {
+        merchant: "IndiHome",
+        amount: 350_000,
+        category: "Tagihan & Langganan",
+        walletId: bca.id,
+        dueDay: 15,
+      });
+      expect(recBill.isError).toBe(false);
+      const updBill = await call(client, "update_recurring_bill", {
+        id: recBill.data.rule.id,
+        amount: 375_000,
+      });
+      expect(updBill.isError).toBe(false);
+      expect(updBill.data.rule.amount).toBe(375_000);
+
+      const audit = await call(client, "list_audit_logs", { limit: 10 });
+      expect(audit.isError).toBe(false);
+      expect(audit.data.items.length).toBeGreaterThan(0);
+
       await close();
     } finally {
       await ctx.cleanup();

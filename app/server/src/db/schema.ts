@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  doublePrecision,
   index,
   integer,
   pgTable,
@@ -165,6 +166,10 @@ export const transactions = pgTable(
     // Signed only for balance adjustments; all other types store positive IDR amounts.
     amount: integer("amount").notNull(),
     transactionDate: varchar("transaction_date", { length: 10 }).notNull(),
+    postingDate: varchar("posting_date", { length: 10 }),
+    originalAmount: doublePrecision("original_amount"),
+    currency: varchar("currency", { length: 10 }),
+    exchangeRate: doublePrecision("exchange_rate"),
     category: text("category").notNull(),
     categoryId: integer("category_id").references(() => categories.id, { onDelete: "set null" }),
     walletId: integer("wallet_id")

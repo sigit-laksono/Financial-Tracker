@@ -1,11 +1,16 @@
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
-import type { payRecurringRuleSchema } from "../../../shared/src/schemas";
+import type {
+  createRecurringRuleSchema,
+  payRecurringRuleSchema,
+  updateRecurringRuleSchema,
+} from "../../../shared/src/schemas";
 import type { AppDb } from "../db";
-import { recurringRules, transactions, wallets } from "../db/schema";
+import { categories, recurringRules, transactions, wallets } from "../db/schema";
+import { recordAuditLog } from "./auditService";
 import { getCreditCardLimitStatus } from "./ccLimit";
 import { ccCycleForDate, jakartaToday, periodForDate } from "./dates";
-import { NotFoundError, ValidationError } from "./errors";
+import { DomainError, NotFoundError, ValidationError } from "./errors";
 import { lockLedger } from "./ledgerLock";
 import { getSettings } from "./settingsService";
 
@@ -21,6 +26,138 @@ export async function listRecurringRules(db: AppDb) {
     walletName: walletMap.get(r.walletId) ?? "Dompet",
     createdAt: r.createdAt.toISOString(),
   }));
+}
+
+export async function createRecurringRule(
+  db: AppDb,
+  input: z.output<typeof createRecurringRuleSchema>,
+  options?: { auditAction?: string; auditSource?: string },
+) {
+  const [wallet] = await db
+    .select()
+    .from(wallets)
+    .where(eq(wallets.id, input.walletId))
+    .limit(1);
+  if (!wallet) throw new NotFoundError("Dompet pembayaran tidak ditemukan.");
+
+  const expenseCats = await db.select().from(categories).where(eq(categories.type, "expense"));
+  const matchedCategory = expenseCats.find(
+    (cat) => cat.name.trim().toLowerCase() === input.category.trim().toLowerCase(),
+  );
+  const canonicalCategory = matchedCategory?.name ?? input.category;
+  const categoryId = matchedCategory?.id ?? null;
+
+  const [inserted] = await db
+    .insert(recurringRules)
+    .values({
+      merchant: input.merchant,
+      amount: input.amount,
+      category: canonicalCategory,
+      categoryId,
+      walletId: wallet.id,
+      dueDay: input.dueDay,
+      isActive: input.isActive ?? true,
+    })
+    .returning();
+
+  if (!inserted) {
+    throw new DomainError("Gagal menyimpan aturan tagihan rutin.", 500, "INTERNAL_ERROR");
+  }
+
+  await recordAuditLog(db, {
+    entityType: "recurring_rule",
+    entityId: inserted.id,
+    action: options?.auditAction ?? "create",
+    before: null,
+    after: {
+      ...(options?.auditSource ? { source: options.auditSource } : {}),
+      merchant: inserted.merchant,
+      amount: inserted.amount,
+      category: inserted.category,
+      walletId: inserted.walletId,
+      dueDay: inserted.dueDay,
+    },
+  });
+
+  return {
+    ...inserted,
+    walletName: wallet.name,
+    createdAt: inserted.createdAt.toISOString(),
+  };
+}
+
+export async function updateRecurringRule(
+  db: AppDb,
+  id: number,
+  input: z.output<typeof updateRecurringRuleSchema>,
+  options?: { auditAction?: string; auditSource?: string },
+) {
+  const [existing] = await db
+    .select()
+    .from(recurringRules)
+    .where(eq(recurringRules.id, id))
+    .limit(1);
+  if (!existing) throw new NotFoundError("Aturan tagihan rutin tidak ditemukan.");
+
+  let nextCategoryId = existing.categoryId;
+  let nextCategoryName = existing.category;
+  if (input.category !== undefined) {
+    const expenseCats = await db.select().from(categories).where(eq(categories.type, "expense"));
+    const matched = expenseCats.find(
+      (cat) => cat.name.trim().toLowerCase() === input.category!.trim().toLowerCase(),
+    );
+    if (matched) {
+      nextCategoryName = matched.name;
+      nextCategoryId = matched.id;
+    } else {
+      nextCategoryName = input.category;
+      nextCategoryId = null;
+    }
+  }
+
+  if (input.walletId !== undefined) {
+    const [w] = await db
+      .select()
+      .from(wallets)
+      .where(eq(wallets.id, input.walletId))
+      .limit(1);
+    if (!w) throw new NotFoundError("Dompet tidak ditemukan.");
+  }
+
+  const [updated] = await db
+    .update(recurringRules)
+    .set({
+      ...input,
+      category: nextCategoryName,
+      categoryId: nextCategoryId,
+    })
+    .where(eq(recurringRules.id, id))
+    .returning();
+
+  await recordAuditLog(db, {
+    entityType: "recurring_rule",
+    entityId: id,
+    action: options?.auditAction ?? "update",
+    before: {
+      merchant: existing.merchant,
+      amount: existing.amount,
+      category: existing.category,
+      walletId: existing.walletId,
+      dueDay: existing.dueDay,
+      isActive: existing.isActive,
+    },
+    after: {
+      ...(options?.auditSource ? { source: options.auditSource } : {}),
+      merchant: updated?.merchant ?? existing.merchant,
+      amount: updated?.amount ?? existing.amount,
+      category: nextCategoryName,
+      walletId: updated?.walletId ?? existing.walletId,
+      dueDay: updated?.dueDay ?? existing.dueDay,
+      isActive: updated?.isActive ?? existing.isActive,
+    },
+  });
+
+  return updated;
 }
 
 /** Gajian period a recurring payment defaults to when none is given. */

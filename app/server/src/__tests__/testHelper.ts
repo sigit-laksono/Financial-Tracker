@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import postgres from "postgres";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
@@ -24,10 +24,11 @@ export interface TestContext {
   cleanup: () => Promise<void>;
 }
 
-const migrationSql = readFileSync(
-  resolve(import.meta.dir, "../../../drizzle/0000_wide_zaran.sql"),
-  "utf8",
-);
+const drizzleDir = resolve(import.meta.dir, "../../../drizzle");
+const migrationSqls = readdirSync(drizzleDir)
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => readFileSync(resolve(drizzleDir, f), "utf8"));
 
 export async function setupTestContext(options: { seed?: boolean } = {}): Promise<TestContext> {
   const schemaName = `test_${crypto.randomUUID().replace(/-/g, "")}`;
@@ -45,7 +46,9 @@ export async function setupTestContext(options: { seed?: boolean } = {}): Promis
     onnotice: () => {},
   });
 
-  await client.unsafe(migrationSql);
+  for (const sqlText of migrationSqls) {
+    await client.unsafe(sqlText);
+  }
 
   const db = drizzle(client, { schema });
 
