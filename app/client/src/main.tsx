@@ -1,10 +1,10 @@
+import "./styles/theme.css";
 import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import { App } from "./App";
 import { ErrorBoundary } from "./components/UI";
-import "./styles/theme.css";
 
 const SW_UPDATE_INTERVAL_MS = 30 * 60 * 1000;
 

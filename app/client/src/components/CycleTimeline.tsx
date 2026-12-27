@@ -186,9 +186,9 @@ export function CycleTimeline({
                   node.category,
                 )} ${
                   isToday
-                    ? "border-[var(--color-border-warning)] bg-[var(--color-background-muted)]"
+                    ? "border-[var(--color-border-warning)] bg-[var(--surface)]"
                     : isOverdue
-                      ? "border-[var(--color-border-error)] bg-[var(--color-background-muted)]"
+                      ? "border-[var(--color-border-error)] bg-[var(--surface)]"
                       : "border-[var(--color-border)] bg-[var(--color-background-card)]"
                 }`}
               >
@@ -203,7 +203,7 @@ export function CycleTimeline({
                     {node.title}
                   </h3>
                   {node.badge && (
-                    <span className="inline-block rounded-md bg-[var(--color-background-muted)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-text-secondary)]">
+                    <span className="inline-block rounded-md bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-text-secondary)]">
                       {node.badge}
                     </span>
                   )}
@@ -246,7 +246,7 @@ export function CycleTimeline({
                 node.category,
               )} ${
                 isToday || isOverdue
-                  ? "bg-[var(--color-background-muted)]"
+                  ? "bg-[var(--surface)]"
                   : "bg-[var(--color-background-card)]"
               }`}
             >
@@ -257,7 +257,7 @@ export function CycleTimeline({
                       ? "border-[var(--color-warning)] bg-[var(--color-warning)] font-bold text-[var(--color-on-warning)]"
                       : isOverdue
                         ? "border-[var(--color-error)] bg-[var(--color-error)] font-bold text-[var(--color-on-error)]"
-                        : "border-[var(--color-border)] bg-[var(--color-background-muted)] font-bold text-[var(--color-text-primary)]"
+                        : "border-[var(--color-border)] bg-[var(--surface)] font-bold text-[var(--color-text-primary)]"
                   }`}
                 >
                   <span className="text-[10px] uppercase tracking-wider opacity-80">TGL</span>

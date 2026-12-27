@@ -27,7 +27,7 @@ export function NetWorthHeroCard({
       <div className="flex h-full flex-col justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-primary)]">
+            <div className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-primary)]">
               <AssetIcon className="w-3.5 h-3.5 text-[var(--color-text-secondary)]" />
               <span>Total Kekayaan Bersih</span>
             </div>

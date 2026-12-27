@@ -669,7 +669,7 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
                 className="flex items-center justify-between rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <BankBadge provider={w.provider} className="h-7 w-7 text-[10px]" />
+                  <BankBadge provider={w.provider} size="sm" className="shrink-0" />
                   <span className="text-xs font-bold text-[var(--foreground)] truncate">
                     {w.name}
                   </span>

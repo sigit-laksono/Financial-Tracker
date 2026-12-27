@@ -112,7 +112,7 @@ function CreditCardRecurringFeesModal({
     >
       <div className="space-y-4">
         {isLoading ? (
-          <div className="space-y-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4">
+          <div className="space-y-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--surface)] p-4">
             <Skeleton width="60%" height={16} radius={2} index={0} />
             <Skeleton width="90%" height={14} radius={2} index={1} />
           </div>

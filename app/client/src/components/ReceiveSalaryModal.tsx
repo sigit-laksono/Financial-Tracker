@@ -178,7 +178,7 @@ export function ReceiveSalaryModal({
           width="100%"
         />
 
-        <div className="space-y-2 rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] p-3.5">
+        <div className="space-y-2 rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--surface)] p-3.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Potongan Cicilan Kantor (Payroll)
@@ -213,7 +213,7 @@ export function ReceiveSalaryModal({
           )}
         </div>
 
-        <div className="rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] p-4">
+        <div className="rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--surface)] p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[var(--color-text-secondary)]">
               Gaji Bersih Diterima (Net)

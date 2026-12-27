@@ -213,7 +213,7 @@ export function SplitPayModal({
           </div>
         </div>
 
-        <div className="space-y-1.5 rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] p-3.5 text-sm">
+        <div className="space-y-1.5 rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--surface)] p-3.5 text-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Total Pokok + Bunga Cicilan

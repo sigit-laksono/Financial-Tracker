@@ -478,13 +478,10 @@ export function EditDebtModal({
             )}
             {upcomingCount > 0 && !ccBillDays && (
               <div className="rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-2.5 space-y-2">
-                <label
-                  htmlFor="edit-debt-anchor-date"
-                  className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted-foreground)]"
-                >
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted-foreground)]">
                   <CalendarIcon className="w-3.5 h-3.5 text-[var(--primary)]" />
                   <span>Geser Semua Jatuh Tempo Belum Lunas Mulai Tanggal:</span>
-                </label>
+                </div>
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="min-w-[160px] flex-1">
                     <DateInput

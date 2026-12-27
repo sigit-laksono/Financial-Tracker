@@ -885,7 +885,7 @@ export function DebtsPage({
                       }}
                       className={`min-h-[36px] rounded-[10px] px-3.5 text-xs font-bold transition-colors ${
                         activeCard?.walletId === c.walletId
-                          ? "bg-[var(--hero)] text-white shadow-xs"
+                          ? "bg-[var(--hero)] text-[var(--hero-foreground)] shadow-xs"
                           : "border border-[var(--control-border)] hover:bg-[var(--surface)]"
                       }`}
                     >

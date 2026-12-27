@@ -725,7 +725,7 @@ export function BudgetPage({
             >
               <ChevronLeftIcon className="w-5 h-5" />
             </button>
-            <span className="tabular-nums px-2 text-xs font-semibold text-[var(--foreground)] sm:text-sm">
+            <span className="tabular-nums whitespace-nowrap px-2 text-xs font-semibold text-[var(--foreground)] sm:text-sm">
               {periodRangeLabel}
             </span>
             <button
@@ -738,11 +738,11 @@ export function BudgetPage({
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 w-full sm:flex sm:w-auto sm:items-center">
+          <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:w-auto sm:items-center">
             <Button
               variant="secondary"
               onClick={openIncomeArchiveModal}
-              className="w-full sm:w-auto justify-center gap-1.5 px-2 text-xs leading-tight sm:px-4 sm:text-sm"
+              className="w-full sm:w-auto justify-center gap-1.5 px-3 text-xs leading-tight sm:px-4 sm:text-sm"
             >
               <span>Pemasukan &amp; Arsip</span>
               {archivedCategories.length > 0 && (
@@ -757,14 +757,14 @@ export function BudgetPage({
               disabled={copyPreviousMutation.isPending}
               onClick={() => copyPreviousMutation.mutate()}
               title="Salin budget kategori dari siklus sebelumnya"
-              className="w-full sm:w-auto justify-center px-2 text-xs leading-tight sm:px-4 sm:text-sm"
+              className="w-full sm:w-auto justify-center px-3 text-xs leading-tight sm:px-4 sm:text-sm"
             >
               {copyPreviousMutation.isPending ? "Menyalin..." : "Salin Siklus Lalu"}
             </Button>
 
             <Button
               onClick={() => openCreateModal(activeBucketTab)}
-              className="w-full sm:w-auto justify-center gap-1.5 px-2 text-xs leading-tight sm:px-4 sm:text-sm"
+              className="col-span-2 sm:col-auto w-full sm:w-auto justify-center gap-1.5 px-3 text-xs leading-tight sm:px-4 sm:text-sm"
             >
               <PlusIcon className="w-4 h-4" />
               <span>Tambah Kategori</span>
@@ -805,7 +805,7 @@ export function BudgetPage({
                     : unallocated === 0
                       ? "text-[var(--chart-income)]"
                       : unallocated > 0
-                        ? "text-slate-600 dark:text-slate-300"
+                        ? "text-[var(--color-text-secondary)]"
                         : "text-[var(--destructive)]"
                 }`}
               >
@@ -841,7 +841,7 @@ export function BudgetPage({
             )}
             {unallocated > 0 && (
               <div
-                className="bg-slate-300 dark:bg-slate-600 rounded-full transition-all duration-500"
+                className="bg-[var(--color-track)] rounded-full transition-all duration-500"
                 style={{ width: `${Math.min(100, unallocatedPercent)}%` }}
                 title={`Belum Dialokasikan: ${unallocatedPercent}% (${formatRupiah(unallocated, isMasked)})`}
               />

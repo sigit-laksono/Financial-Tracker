@@ -92,7 +92,7 @@ export function BudgetBucketProgress({
               viewBox="0 0 36 36"
             >
               <path
-                className="text-[var(--color-background-muted)]"
+                className="text-[var(--color-border-emphasized)]"
                 strokeWidth="3.5"
                 stroke="currentColor"
                 fill="none"
@@ -137,7 +137,7 @@ export function BudgetBucketProgress({
 
         <div className="lg:col-span-8">
           {isAllUnconfigured ? (
-            <div className="flex flex-col gap-3 rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-bold text-[var(--color-text-primary)]">
@@ -155,7 +155,7 @@ export function BudgetBucketProgress({
                 </p>
               </div>
               {onOpenBudget && (
-                <Button variant="primary" size="sm" onClick={onOpenBudget}>
+                <Button variant="primary" size="sm" onClick={onOpenBudget} className="shrink-0">
                   Atur Anggaran
                 </Button>
               )}

@@ -12,7 +12,6 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  color-scheme: light;
   /* Legacy token bridge mapped directly to Astryx Neutral tokens */
   --background: var(--color-background-body, #f1f1f1);
   --card: var(--color-background-card, #ffffff);
@@ -52,18 +51,17 @@
 
 .dark,
 html[data-theme="dark"] {
-  color-scheme: dark;
   --background: var(--color-background-body, #1b1b1b);
-  --card: var(--color-background-surface, #262626);
-  --surface: var(--color-background-muted, #1b1b1b);
+  --card: var(--color-background-card, #1b1b1b);
+  --surface: var(--color-background-surface, #262626);
   --hero: var(--color-background-inverted, #ffffff);
   --hero-foreground: var(--color-on-accent, #111111);
   --hero-muted: #525252;
-  --hero-bg: var(--color-background-surface, #262626);
+  --hero-bg: var(--color-background-card, #1b1b1b);
   --hero-card-foreground: var(--color-text-primary, #ffffff);
   --hero-card-muted: var(--color-text-secondary, #c6c6c6);
   --hero-border: var(--color-border-emphasized, #525252);
-  --hero-surface: var(--color-background-muted, #1b1b1b);
+  --hero-surface: var(--color-background-surface, #262626);
   --hero-inner-border: var(--color-border, #ffffff1a);
   --border: var(--color-border, #ffffff1a);
   --control-border: var(--color-border-control, #525252);
@@ -102,20 +100,6 @@ html[data-theme="dark"] {
   h2,
   h3 {
     letter-spacing: -0.025em;
-  }
-
-  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="color"]),
-  textarea {
-    min-height: 40px;
-    line-height: 1.25;
-    border-color: var(--control-border);
-  }
-
-  select {
-    height: 40px;
-    min-height: 40px;
-    line-height: 1.25;
-    border-color: var(--control-border);
   }
 
   :focus-visible {
@@ -173,7 +157,7 @@ html[data-theme="dark"] {
   padding-bottom: calc(92px + env(safe-area-inset-bottom));
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .safe-bottom-pad {
     padding-bottom: 40px;
   }

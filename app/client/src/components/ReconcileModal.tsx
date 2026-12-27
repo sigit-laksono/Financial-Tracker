@@ -99,7 +99,7 @@ export function ReconcileModal({
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
-        <div className="rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] p-3.5 text-sm">
+        <div className="rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--surface)] p-3.5 text-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Saldo di Aplikasi
@@ -126,7 +126,7 @@ export function ReconcileModal({
           width="100%"
         />
 
-        <div className="space-y-1 rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] p-3.5 text-sm">
+        <div className="space-y-1 rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--surface)] p-3.5 text-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Selisih

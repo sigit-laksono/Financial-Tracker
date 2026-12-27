@@ -34,7 +34,7 @@ export function SettingsPage({
   const [activeTab, setActiveTab] = useState<SettingsTabId>("security");
 
   return (
-    <div className="space-y-6 pb-8 lg:pb-0">
+    <div className="space-y-6 pb-8 md:pb-0">
       <div>
         <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">Pengaturan Sistem</h1>
         <p className="text-sm text-[var(--color-text-secondary)]">

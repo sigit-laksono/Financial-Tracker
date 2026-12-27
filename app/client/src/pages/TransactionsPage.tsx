@@ -383,7 +383,7 @@ export function TransactionsPage({
           >
             <ChevronLeftIcon className="w-5 h-5" />
           </button>
-          <span className="tabular-nums px-2 text-xs font-semibold text-[var(--foreground)] sm:text-sm">
+          <span className="tabular-nums whitespace-nowrap px-2 text-xs font-semibold text-[var(--foreground)] sm:text-sm">
             {formatPeriodRangeLabel(data.periodStart, data.periodEnd)}
           </span>
           <button
@@ -403,7 +403,7 @@ export function TransactionsPage({
           type="button"
           onClick={() => onFiltersChange({ ...filters, weekChoice: "all" })}
           aria-pressed={resolvedWeekChoice === "all"}
-          className={`h-11 shrink-0 inline-flex items-center gap-1.5 rounded-[12px] border px-3.5 text-xs font-bold sm:text-sm whitespace-nowrap transition-all ${
+          className={`h-9 shrink-0 inline-flex items-center gap-1.5 rounded-[10px] border px-3.5 text-xs font-bold sm:text-sm whitespace-nowrap transition-all ${
             resolvedWeekChoice === "all"
               ? "border-[var(--primary)] bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)] shadow-xs"
               : "border-[var(--control-border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--surface)]"
@@ -423,6 +423,7 @@ export function TransactionsPage({
           <Selector
             label="Pilih minggu"
             isLabelHidden
+            size="lg"
             value={resolvedWeekChoice === "all" ? "" : String(resolvedWeekChoice)}
             onChange={(val) => {
               onFiltersChange({
@@ -447,7 +448,7 @@ export function TransactionsPage({
       </div>
 
       {/* Filter Controls: Compact 1-Row Sticky on Mobile (< 1024px) & 4-Col Bar on Desktop (>= 1024px) */}
-      <div className="sticky top-[65px] lg:top-0 z-20 -mx-1 px-1 py-1 bg-[var(--background)]/90 backdrop-blur-md transition-all">
+      <div className="sticky top-[53px] md:top-0 z-20 -mx-1 px-1 py-1 bg-[var(--color-background-surface)]/95 backdrop-blur-md transition-all">
         {/* Mobile Sticky Bar (< 1024px) */}
         <div className="flex lg:hidden items-center gap-2 rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-2 shadow-xs max-h-[60px]">
           <div className="min-w-0 flex-1">

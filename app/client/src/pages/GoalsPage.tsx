@@ -635,7 +635,7 @@ function ContributeModal({
       await queryClient.invalidateQueries({ queryKey: ["net-worth-summary"] });
       await queryClient.invalidateQueries({ queryKey: budgetKeys.summaryRoot });
       await queryClient.invalidateQueries({ queryKey: budgetKeys.all });
-      onSuccess(`Berhasil menyetor ${amount} ke target ${goal?.name}`);
+      onSuccess(`Berhasil menyetor ${formatRupiah(parsedAmount, isMasked)} ke target ${goal?.name}`);
       onClose();
     },
     onError: (err) => {

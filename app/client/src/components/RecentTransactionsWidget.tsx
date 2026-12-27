@@ -64,7 +64,7 @@ export function RecentTransactionsWidget({
                 return (
                   <div
                     key={tx.id}
-                    className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-2.5"
+                    className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--surface)] p-2.5"
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       <div

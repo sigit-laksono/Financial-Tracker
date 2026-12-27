@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
@@ -96,63 +96,6 @@ const PAYLATER_PROVIDERS: ProviderItem[] = [
   { id: "other", name: "PayLater Lainnya", color: "#475569" },
 ];
 
-function ChevronDownIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  );
-}
-
-function ChevronUpIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m18 15-6-6-6 6" />
-    </svg>
-  );
-}
-
-function CheckIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  );
-}
-
 interface DueCalculationResult {
   paymentDay: number;
   isNextMonth: boolean;
@@ -230,11 +173,6 @@ export function WalletFormModal({
   const [isActive, setIsActive] = useState(true);
   const [openingEditOpen, setOpeningEditOpen] = useState(false);
 
-  // Dropdown UI State
-  const [typeDropdownOpen, setTypeDropdownOpen] = useState(false);
-  const [providerDropdownOpen, setProviderDropdownOpen] = useState(false);
-  const [providerSearch, setProviderSearch] = useState("");
-
   // Error & Confirmation State
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -253,22 +191,6 @@ export function WalletFormModal({
   }, [cutoffDay, dueMode, daysAfterCutoff, paymentDay]);
 
   const isEditing = Boolean(wallet);
-  const typeRef = useRef<HTMLDivElement>(null);
-  const providerRef = useRef<HTMLDivElement>(null);
-
-  // Close dropdowns on outside click
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (typeRef.current && !typeRef.current.contains(e.target as Node)) {
-        setTypeDropdownOpen(false);
-      }
-      if (providerRef.current && !providerRef.current.contains(e.target as Node)) {
-        setProviderDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   // Initialize form state
   useEffect(() => {
@@ -276,9 +198,6 @@ export function WalletFormModal({
       setConfirmDelete(false);
       setCascadeRequired(false);
       setCascadeConfirmed(false);
-      setTypeDropdownOpen(false);
-      setProviderDropdownOpen(false);
-      setProviderSearch("");
       return;
     }
 
@@ -287,9 +206,6 @@ export function WalletFormModal({
     setOpeningEditOpen(false);
     setCascadeRequired(false);
     setCascadeConfirmed(false);
-    setTypeDropdownOpen(false);
-    setProviderDropdownOpen(false);
-    setProviderSearch("");
 
     if (wallet) {
       // Map existing wallet to uiType
@@ -363,17 +279,11 @@ export function WalletFormModal({
     }
   })();
 
-  const filteredProviders = currentProviderList.filter((p) =>
-    p.name.toLowerCase().includes(providerSearch.toLowerCase()),
-  );
-
   const selectedProviderMeta = currentProviderList.find((p) => p.id === provider);
 
   // Type change handler
   const handleSelectType = (selectedType: WalletUiType) => {
     setUiType(selectedType);
-    setTypeDropdownOpen(false);
-    setProviderSearch("");
 
     if (selectedType === "bank") {
       setProvider("bca");
@@ -408,8 +318,6 @@ export function WalletFormModal({
   const handleSelectProvider = (item: ProviderItem) => {
     setProvider(item.id);
     setColor(item.color);
-    setProviderDropdownOpen(false);
-    setProviderSearch("");
 
     // Auto update suggested name if default or empty
     const previousLabel = selectedProviderMeta?.name ?? "";
@@ -612,138 +520,33 @@ export function WalletFormModal({
         )}
 
         {/* 1. TIPE SELECTOR */}
-        <div className="relative space-y-1.5" ref={typeRef}>
-          <span className={labelClass}>TIPE</span>
-          <button
-            type="button"
-            disabled={isEditing}
-            onClick={() => {
-              setTypeDropdownOpen((prev) => !prev);
-              setProviderDropdownOpen(false);
-            }}
-            className={`min-h-[44px] w-full rounded-[14px] bg-[var(--card)] border px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] flex items-center justify-between transition-all disabled:opacity-60 ${
-              typeDropdownOpen
-                ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/20"
-                : "border-[var(--control-border)]"
-            }`}
-          >
-            <span>{WALLET_UI_TYPES.find((t) => t.id === uiType)?.label}</span>
-            {typeDropdownOpen ? (
-              <ChevronUpIcon className="text-[var(--muted-foreground)]" />
-            ) : (
-              <ChevronDownIcon className="text-[var(--muted-foreground)]" />
-            )}
-          </button>
-          {isEditing && (
-            <p className="text-[11px] text-[var(--muted-foreground)]">
-              Tipe dompet tidak dapat diubah setelah dibuat.
-            </p>
-          )}
-
-          {!isEditing && typeDropdownOpen && (
-            <div className="absolute left-0 right-0 top-full z-40 mt-1.5 rounded-[18px] border border-[var(--control-border)] bg-[var(--card)] shadow-2xl p-1.5 space-y-1">
-              {WALLET_UI_TYPES.map((t) => {
-                const isSelected = uiType === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => handleSelectType(t.id)}
-                    className={`w-full px-4 py-2.5 rounded-[12px] text-sm flex items-center justify-between transition-colors ${
-                      isSelected
-                        ? "bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)] font-bold shadow-sm"
-                        : "text-[var(--foreground)] font-medium hover:bg-[var(--surface)]"
-                    }`}
-                  >
-                    <span>{t.label}</span>
-                    {isSelected && (
-                      <CheckIcon className="w-4 h-4 text-[var(--primary-solid-foreground)]" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <Selector
+          label="Tipe Dompet"
+          value={uiType}
+          isDisabled={isEditing}
+          description={isEditing ? "Tipe dompet tidak dapat diubah setelah dibuat." : undefined}
+          onChange={(val) => {
+            if (val) handleSelectType(val as WalletUiType);
+          }}
+          options={WALLET_UI_TYPES.map((t) => ({ value: t.id, label: t.label }))}
+          width="100%"
+        />
 
         {/* 2. PENYEDIA DROPDOWN (Hidden for Cash/Tunai) */}
         {uiType !== "cash" && (
-          <div className="relative space-y-1.5" ref={providerRef}>
-            <span className={labelClass}>
-              {uiType === "ewallet" ? "PENYEDIA DOMPET" : "PENYEDIA"}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setProviderDropdownOpen((prev) => !prev);
-                setTypeDropdownOpen(false);
-              }}
-              className={`min-h-[44px] w-full rounded-[14px] bg-[var(--card)] border px-4 py-2.5 text-sm font-semibold flex items-center justify-between transition-all ${
-                providerDropdownOpen
-                  ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/20"
-                  : "border-[var(--control-border)]"
-              }`}
-            >
-              <span
-                className={
-                  selectedProviderMeta
-                    ? "text-[var(--foreground)]"
-                    : "text-[var(--muted-foreground)]"
-                }
-              >
-                {selectedProviderMeta?.name ?? "Pilih penyedia..."}
-              </span>
-              {providerDropdownOpen ? (
-                <ChevronUpIcon className="text-[var(--muted-foreground)]" />
-              ) : (
-                <ChevronDownIcon className="text-[var(--muted-foreground)]" />
-              )}
-            </button>
-
-            {providerDropdownOpen && (
-              <div className="absolute left-0 right-0 top-full z-40 mt-1.5 rounded-[18px] border border-[var(--control-border)] bg-[var(--card)] shadow-2xl p-2 space-y-2">
-                <div className="px-1">
-                  <TextInput
-                    type="search"
-                    label="Cari penyedia"
-                    isLabelHidden
-                    value={providerSearch}
-                    onChange={setProviderSearch}
-                    placeholder="Cari penyedia..."
-                    size="sm"
-                    width="100%"
-                  />
-                </div>
-
-                <div className="max-h-[190px] overflow-y-auto space-y-0.5 pr-1">
-                  {filteredProviders.length === 0 ? (
-                    <div className="p-3 text-center text-xs text-[var(--muted-foreground)]">
-                      Penyedia tidak ditemukan
-                    </div>
-                  ) : (
-                    filteredProviders.map((p) => {
-                      const isSelected = provider === p.id;
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => handleSelectProvider(p)}
-                          className={`w-full px-3.5 py-2 rounded-[10px] text-sm text-left flex items-center justify-between transition-colors ${
-                            isSelected
-                              ? "bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                              : "text-[var(--foreground)] font-medium hover:bg-[var(--surface)]"
-                          }`}
-                        >
-                          <span>{p.name}</span>
-                          {isSelected && <CheckIcon className="w-4 h-4" />}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          <Selector
+            label={uiType === "ewallet" ? "Penyedia Dompet" : "Penyedia"}
+            value={provider}
+            onChange={(val) => {
+              const matched = currentProviderList.find((p) => p.id === val);
+              if (matched) handleSelectProvider(matched);
+            }}
+            options={currentProviderList.map((p) => ({ value: p.id, label: p.name }))}
+            hasSearch
+            searchPlaceholder="Cari penyedia..."
+            emptySearchText="Penyedia tidak ditemukan"
+            width="100%"
+          />
         )}
 
         {/* 3. NAMA DOMPET */}
@@ -832,9 +635,9 @@ export function WalletFormModal({
             ) : (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="wallet-balance-input" className={labelClass}>
+                  <span className={labelClass}>
                     {isEditing ? "SALDO AWAL" : "SALDO SAAT INI"}
-                  </label>
+                  </span>
                   {isEditing && wallet && (
                     <button
                       type="button"

@@ -13,9 +13,10 @@ import { Button as AstryxButton, type ButtonVariant as AstryxButtonVariant } fro
 import { Card as AstryxCard } from "@astryxdesign/core/Card";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { ProgressBar as AstryxProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { AlertIcon } from "./Icons";
+import { AlertIcon, CloseIcon } from "./Icons";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "heroOutline";
 
@@ -40,12 +41,16 @@ export function Button({
   value,
   form,
   title,
+  icon,
+  endContent,
   "aria-label": ariaLabel,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   isLoading?: boolean;
   size?: "sm" | "md" | "lg";
+  icon?: ReactNode;
+  endContent?: ReactNode;
 }) {
   const variantMap: Record<ButtonVariant, AstryxButtonVariant> = {
     primary: "primary",
@@ -57,7 +62,9 @@ export function Button({
 
   const { isLoading, size = "md", ...nativeRest } = rest;
   const computedLabel = ariaLabel ?? (extractText(children).trim() || title || "Tombol");
-  const isFullWidth = /\bw-full\b/.test(className);
+  const hasResponsiveWidth = /\b(?:sm|md|lg|xl|2xl):w-/.test(className);
+  const isFullWidth = /\bw-full\b/.test(className) && !hasResponsiveWidth;
+  const isPlainTextChildren = typeof children === "string" || typeof children === "number";
 
   return (
     <AstryxButton
@@ -68,6 +75,8 @@ export function Button({
       isDisabled={disabled}
       isLoading={isLoading}
       width={isFullWidth ? "100%" : undefined}
+      icon={icon}
+      endContent={endContent}
       onClick={onClick}
       name={name}
       value={value}
@@ -77,7 +86,11 @@ export function Button({
       {...(id ? { id } : {})}
       {...(nativeRest as Record<string, unknown>)}
     >
-      {children}
+      {children == null || isPlainTextChildren ? (
+        children
+      ) : (
+        <span className="inline-flex items-center justify-center gap-1.5">{children}</span>
+      )}
     </AstryxButton>
   );
 }
@@ -95,7 +108,7 @@ export function Badge({
 }) {
   const variantMap: Record<BadgeTone, BadgeVariant> = {
     neutral: "neutral",
-    primary: "gray",
+    primary: "blue",
     soft: "success",
     info: "info",
     highlight: "warning",
@@ -203,11 +216,20 @@ export function ModalSheet({
         purpose="info"
       >
         <div className="flex max-h-[85dvh] flex-col">
-          <div className="shrink-0 border-b border-[var(--color-border)] px-4 pt-1 pb-3">
-            <h2 className="text-base font-bold text-[var(--color-text-primary)]">{title}</h2>
-            {subtitle && (
-              <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">{subtitle}</p>
-            )}
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--color-border)] px-4 pt-1 pb-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base font-bold text-[var(--color-text-primary)]">{title}</h2>
+              {subtitle && (
+                <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">{subtitle}</p>
+              )}
+            </div>
+            <IconButton
+              label="Tutup dialog"
+              variant="ghost"
+              size="sm"
+              icon={<CloseIcon className="w-4 h-4" />}
+              onClick={onClose}
+            />
           </div>
           <div
             className={`flex-1 overflow-y-auto px-4 py-4 ${footer != null ? "" : "pb-[calc(20px+env(safe-area-inset-bottom))]"}`}
@@ -234,12 +256,11 @@ export function ModalSheet({
       purpose="info"
     >
       <div className="flex max-h-[85dvh] flex-col">
-        <div className="shrink-0 px-5 pt-4 pb-2">
+        <div className="shrink-0 border-b border-[var(--color-border)] px-5 py-4">
           <DialogHeader
             title={title}
             subtitle={subtitle}
             onOpenChange={handleOpenChange}
-            hasDivider
           />
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
@@ -316,7 +337,7 @@ export function Toast({ message }: { message: string }) {
       role="status"
       aria-live="polite"
       style={{ boxShadow: "var(--elevation-float)" }}
-      className="fixed bottom-[calc(88px+env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2 rounded-[var(--radius-md,10px)] bg-[var(--color-background-inverted)] px-4 py-2.5 text-sm font-semibold text-[var(--color-on-accent)] lg:bottom-6"
+      className="fixed bottom-[calc(88px+env(safe-area-inset-bottom))] left-1/2 z-50 -translate-x-1/2 rounded-[var(--radius-md,10px)] bg-[var(--color-background-inverted)] px-4 py-2.5 text-sm font-semibold text-[var(--color-on-accent)] md:bottom-6"
     >
       {message}
     </div>

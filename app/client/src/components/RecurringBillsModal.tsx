@@ -215,16 +215,16 @@ export function RecurringBillsModal({
       <div className="space-y-5">
         <section aria-label="Daftar tagihan rutin" className="space-y-2.5">
           {isLoading ? (
-            <div className="space-y-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4">
+            <div className="space-y-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--surface)] p-4">
               <Skeleton width="60%" height={18} radius={2} index={0} />
               <Skeleton width="100%" height={14} radius={2} index={1} />
             </div>
           ) : rules.length === 0 ? (
-            <div className="rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] px-4 py-3.5 text-xs text-[var(--color-text-secondary)]">
+            <div className="rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--surface)] px-4 py-3.5 text-xs text-[var(--color-text-secondary)]">
               Belum ada tagihan rutin terdaftar. Tambahkan melalui formulir di bawah.
             </div>
           ) : (
-            <div className="divide-y divide-[var(--color-border)] overflow-hidden rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)]">
+            <div className="divide-y divide-[var(--color-border)] overflow-hidden rounded-[12px] border border-[var(--color-border)] bg-[var(--surface)]">
               {rules.map((rule) => {
                 const walletName =
                   rule.walletName ?? wallets.find((w) => w.id === rule.walletId)?.name ?? "Dompet";
@@ -300,7 +300,7 @@ export function RecurringBillsModal({
             setFormError("");
             saveMutation.mutate();
           }}
-          className="space-y-3.5 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4 sm:p-5"
+          className="space-y-3.5 rounded-[12px] border border-[var(--color-border)] bg-[var(--surface)] p-4 sm:p-5"
         >
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
             {editingId !== null ? "Edit Tagihan Rutin" : "Tambah Tagihan Rutin"}

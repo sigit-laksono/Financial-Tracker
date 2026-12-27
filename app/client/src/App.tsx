@@ -68,12 +68,8 @@ type TabId =
   | "debts"
   | "settings";
 
-function applyThemeClass(pref: ThemePref): void {
-  const isDark =
-    pref === "dark" ||
-    (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+function applyDarkClass(isDark: boolean): void {
   document.documentElement.classList.toggle("dark", isDark);
-  document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
 }
 
 export function App() {
@@ -87,6 +83,11 @@ export function App() {
     const saved = localStorage.getItem("ft-theme");
     return saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
   });
+  const [systemDark, setSystemDark] = useState<boolean>(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+      : false,
+  );
   const [pinBannerDismissed, setPinBannerDismissed] = useState<boolean>(() => {
     try {
       return localStorage.getItem("ft-pin-banner-dismissed") === "true";
@@ -119,15 +120,20 @@ export function App() {
     null,
   );
 
+  const isDarkActive = theme === "dark" || (theme === "system" && systemDark);
+
   useEffect(() => {
-    localStorage.setItem("ft-theme", theme);
-    applyThemeClass(theme);
-    if (theme !== "system") return;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const listener = () => applyThemeClass("system");
+    const listener = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    setSystemDark(mq.matches);
     mq.addEventListener("change", listener);
     return () => mq.removeEventListener("change", listener);
-  }, [theme]);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("ft-theme", theme);
+    applyDarkClass(isDarkActive);
+  }, [theme, isDarkActive]);
 
   useEffect(() => {
     return () => {
@@ -334,12 +340,6 @@ export function App() {
     if (theme === "dark") return "system";
     return "light";
   };
-
-  const isDarkActive =
-    theme === "dark" ||
-    (theme === "system" &&
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   const themeLabel =
     theme === "system"
@@ -749,7 +749,7 @@ export function App() {
         mobileNav={false}
       >
         {/* Compact Mobile Top Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-background-card)] px-4 py-2.5 lg:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-background-card)] px-4 py-2.5 md:hidden">
           <span className="text-base font-bold tracking-tight text-[var(--color-text-primary)]">
             Financial Tracker
           </span>
@@ -816,7 +816,7 @@ export function App() {
       <nav
         aria-label="Navigasi bawah"
         style={{ boxShadow: "var(--elevation-float)" }}
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-background-card)] px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-background-card)] px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] md:hidden"
       >
         <div className="mx-auto grid max-w-lg grid-cols-5 items-center gap-1">
           <button
@@ -927,10 +927,10 @@ export function App() {
                     className={`flex h-full min-h-[76px] items-center gap-2.5 rounded-[12px] border p-3 text-left transition-colors ${
                       isSelected
                         ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)] font-bold text-[var(--color-text-primary)]"
-                        : "border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--color-background-muted)]"
+                        : "border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--surface)]"
                     }`}
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--color-background-muted)] text-[var(--color-text-primary)]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--surface)] text-[var(--color-text-primary)]">
                       {item.icon}
                     </div>
                     <div className="min-w-0">
@@ -962,10 +962,10 @@ export function App() {
                     className={`flex h-full min-h-[76px] items-center gap-2.5 rounded-[12px] border p-3 text-left transition-colors ${
                       isSelected
                         ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)] font-bold text-[var(--color-text-primary)]"
-                        : "border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--color-background-muted)]"
+                        : "border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--surface)]"
                     }`}
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--color-background-muted)] text-[var(--color-text-primary)]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--surface)] text-[var(--color-text-primary)]">
                       {item.icon}
                     </div>
                     <div className="min-w-0">
@@ -991,10 +991,10 @@ export function App() {
               className={`flex h-full min-h-[76px] w-full items-center gap-3 rounded-[12px] border p-3 text-left transition-colors ${
                 tab === "settings"
                   ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)] font-bold text-[var(--color-text-primary)]"
-                  : "border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--color-background-muted)]"
+                  : "border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--surface)]"
               }`}
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--color-background-muted)] text-[var(--color-text-primary)]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--surface)] text-[var(--color-text-primary)]">
                 <SettingsIcon className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">

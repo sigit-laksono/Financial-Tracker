@@ -173,7 +173,7 @@ export function OverviewPage({
             >
               <ChevronLeftIcon className="w-5 h-5" />
             </button>
-            <span className="tabular-nums px-2.5 text-xs font-bold text-[var(--foreground)] sm:text-sm">
+            <span className="tabular-nums whitespace-nowrap px-2.5 text-xs font-bold text-[var(--foreground)] sm:text-sm">
               {formatPeriodRangeLabel(data.periodStart, data.periodEnd)}
             </span>
             <button

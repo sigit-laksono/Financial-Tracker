@@ -99,7 +99,7 @@ export function CycleBudgetTab({
           }}
           className="space-y-5"
         >
-          <div className="space-y-3 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4">
+          <div className="space-y-3 rounded-[12px] border border-[var(--color-border)] bg-[var(--surface)] p-4">
             <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Mode Siklus Anggaran Utama
             </span>

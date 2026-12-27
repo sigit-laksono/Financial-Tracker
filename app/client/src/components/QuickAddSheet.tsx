@@ -50,7 +50,6 @@ type SplitItemState = {
 };
 
 function CategoryPicker({
-  id,
   mode,
   value,
   onChange,
@@ -59,7 +58,6 @@ function CategoryPicker({
   wantsCategories,
   savingsCategories,
 }: {
-  id: string;
   mode: "expense" | "income";
   value: string;
   onChange: (name: string) => void;
@@ -68,180 +66,55 @@ function CategoryPicker({
   wantsCategories: CategoryDto[];
   savingsCategories: CategoryDto[];
 }) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const containerRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const options = useMemo<SelectorOptionType[]>(() => {
+    const mapItems = (items: CategoryDto[]) =>
+      items.map((cat) => ({
+        value: cat.name,
+        label: cat.isArchived ? `${cat.name} (Diarsipkan)` : cat.name,
+      }));
 
-  useEffect(() => {
-    if (!open) return;
-    setSearch("");
-    const timer = window.setTimeout(() => {
-      searchInputRef.current?.focus();
-    }, 10);
-    const handleOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleOutside);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("mousedown", handleOutside);
-    };
-  }, [open]);
+    if (mode === "income") {
+      return mapItems(categories);
+    }
 
-  const query = search.trim().toLowerCase();
-  const filterList = (list: CategoryDto[]) =>
-    query ? list.filter((c) => c.name.toLowerCase().includes(query)) : list;
-
-  const filteredNeeds = filterList(needsCategories);
-  const filteredWants = filterList(wantsCategories);
-  const filteredSavings = filterList(savingsCategories);
-  const filteredIncome = filterList(categories);
-
-  const hasMatches =
-    mode === "expense"
-      ? filteredNeeds.length > 0 || filteredWants.length > 0 || filteredSavings.length > 0
-      : filteredIncome.length > 0;
-
-  const selectedCat = categories.find((c) => c.name === value);
-
-  const renderGroup = (label: string, items: CategoryDto[]) => {
-    if (items.length === 0) return null;
-    return (
-      <div className="space-y-0.5">
-        <div className="px-2.5 pt-1.5 pb-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
-          {label}
-        </div>
-        {items.map((cat) => {
-          const isSelected = cat.name === value;
-          return (
-            <button
-              key={`${cat.id}-${cat.name}`}
-              type="button"
-              role="option"
-              aria-selected={isSelected}
-              onClick={() => {
-                onChange(cat.name);
-                setOpen(false);
-              }}
-              className={`flex w-full items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-left text-sm transition-colors ${
-                isSelected
-                  ? "bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                  : "text-[var(--foreground)] font-medium hover:bg-[var(--surface)]"
-              }`}
-            >
-              <span className="truncate">
-                {cat.isArchived ? `${cat.name} (Diarsipkan)` : cat.name}
-              </span>
-              {isSelected && <span className="text-xs font-extrabold">✓</span>}
-            </button>
-          );
-        })}
-      </div>
-    );
-  };
+    const sections: SelectorOptionType[] = [];
+    if (needsCategories.length > 0) {
+      sections.push({
+        type: "section",
+        title: "Kebutuhan (50% - Needs)",
+        options: mapItems(needsCategories),
+      });
+    }
+    if (wantsCategories.length > 0) {
+      sections.push({
+        type: "section",
+        title: "Keinginan (30% - Wants)",
+        options: mapItems(wantsCategories),
+      });
+    }
+    if (savingsCategories.length > 0) {
+      sections.push({
+        type: "section",
+        title: "Tabungan & Utang (20% - Savings)",
+        options: mapItems(savingsCategories),
+      });
+    }
+    return sections;
+  }, [mode, categories, needsCategories, wantsCategories, savingsCategories]);
 
   return (
-    <div ref={containerRef} className="relative">
-      <button
-        id={id}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && open) {
-            e.stopPropagation();
-            setOpen(false);
-          }
-        }}
-        className="flex h-11 w-full items-center justify-between gap-2 rounded-[14px] border border-[var(--control-border)] bg-[var(--card)] px-3.5 text-left text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-      >
-        <span className="truncate">
-          {selectedCat?.isArchived ? `${selectedCat.name} (Diarsipkan)` : value}
-        </span>
-        <svg
-          aria-hidden="true"
-          className="h-4 w-4 shrink-0 text-[var(--muted-foreground)]"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d={open ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"} />
-        </svg>
-      </button>
-
-      {open && (
-        <div
-          role="listbox"
-          aria-label="Pilih kategori"
-          style={{ boxShadow: "var(--elevation-float)" }}
-          className="absolute left-0 right-0 top-full z-40 mt-1.5 rounded-[16px] border border-[var(--control-border)] bg-[var(--card)] p-2 space-y-2"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.stopPropagation();
-              setOpen(false);
-            }
-          }}
-        >
-          <TextInput
-            type="search"
-            label="Cari kategori"
-            isLabelHidden
-            value={search}
-            onChange={setSearch}
-            placeholder="Cari kategori..."
-            hasAutoFocus
-            size="sm"
-            width="100%"
-          />
-          <div className="max-h-56 overflow-y-auto space-y-1 pr-0.5">
-            {!hasMatches ? (
-              <p className="py-4 text-center text-xs text-[var(--muted-foreground)]">
-                Kategori tidak ditemukan
-              </p>
-            ) : mode === "expense" ? (
-              <>
-                {renderGroup("Kebutuhan (50% - Needs)", filteredNeeds)}
-                {renderGroup("Keinginan (30% - Wants)", filteredWants)}
-                {renderGroup("Tabungan & Utang (20% - Savings)", filteredSavings)}
-              </>
-            ) : (
-              filteredIncome.map((cat) => {
-                const isSelected = cat.name === value;
-                return (
-                  <button
-                    key={`${cat.id}-${cat.name}`}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    onClick={() => {
-                      onChange(cat.name);
-                      setOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-left text-sm transition-colors ${
-                      isSelected
-                        ? "bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                        : "text-[var(--foreground)] font-medium hover:bg-[var(--surface)]"
-                    }`}
-                  >
-                    <span className="truncate">
-                      {cat.isArchived ? `${cat.name} (Diarsipkan)` : cat.name}
-                    </span>
-                    {isSelected && <span className="text-xs font-extrabold">✓</span>}
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+    <Selector
+      label="Kategori"
+      value={value}
+      onChange={(next) => {
+        if (next) onChange(next);
+      }}
+      options={options}
+      hasSearch
+      searchPlaceholder="Cari kategori..."
+      emptySearchText="Kategori tidak ditemukan"
+      width="100%"
+    />
   );
 }
 
@@ -333,7 +206,6 @@ export function QuickAddSheet({
   const [mode, setMode] = useState<QuickAddMode>(initialMode);
   const [merchant, setMerchant] = useState("");
   const [amountInput, setAmountInput] = useState("");
-  const amountInputRef = useRef<HTMLInputElement>(null);
   const [date, setDate] = useState(jakartaToday);
   const [walletId, setWalletId] = useState<number>(cashWallets[0]?.id ?? 1);
   const [toWalletId, setToWalletId] = useState<number>(
@@ -499,14 +371,6 @@ export function QuickAddSheet({
     upcomingInstallments,
     unpaidCcCycles,
   ]);
-
-  useEffect(() => {
-    if (!open) return;
-    const focusTimer = window.setTimeout(() => {
-      amountInputRef.current?.focus();
-    }, 120);
-    return () => window.clearTimeout(focusTimer);
-  }, [open]);
 
   const parsedTotalAmount = parsePositiveInt(amountInput);
   const parsedSplitSum = useMemo(
@@ -1420,21 +1284,15 @@ export function QuickAddSheet({
                         />
 
                         {!isSplit && (
-                          <div className="space-y-1.5">
-                            <label htmlFor="tx-category" className={labelClass}>
-                              Kategori
-                            </label>
-                            <CategoryPicker
-                              id="tx-category"
-                              mode={mode}
-                              value={category}
-                              onChange={setCategory}
-                              categories={currentCategories}
-                              needsCategories={needsCategories}
-                              wantsCategories={wantsCategories}
-                              savingsCategories={savingsCategories}
-                            />
-                          </div>
+                          <CategoryPicker
+                            mode={mode}
+                            value={category}
+                            onChange={setCategory}
+                            categories={currentCategories}
+                            needsCategories={needsCategories}
+                            wantsCategories={wantsCategories}
+                            savingsCategories={savingsCategories}
+                          />
                         )}
                       </div>
 
@@ -1524,9 +1382,7 @@ export function QuickAddSheet({
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="tx-date" className={labelClass}>
-                  Tanggal
-                </label>
+                <span className={labelClass}>Tanggal</span>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"

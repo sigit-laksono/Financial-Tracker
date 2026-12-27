@@ -42,7 +42,7 @@ export function DailyHeroCard({
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-background-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-primary)]">
+              <div className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--color-border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-primary)]">
                 <TransferIcon className="w-3.5 h-3.5 text-[var(--color-text-secondary)]" />
                 <span>Arus Kas Siklus Ini</span>
               </div>
@@ -97,7 +97,7 @@ export function DailyHeroCard({
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-3">
+            <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--surface)] p-3">
               <span
                 className={`block text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider ${
                   isMasked ? "text-[var(--color-text-secondary)]" : "text-[var(--color-text-success)]"
@@ -114,7 +114,7 @@ export function DailyHeroCard({
               </span>
             </div>
 
-            <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-3">
+            <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--surface)] p-3">
               <span
                 className={`block text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider ${
                   isMasked ? "text-[var(--color-text-secondary)]" : "text-[var(--color-text-error)]"
