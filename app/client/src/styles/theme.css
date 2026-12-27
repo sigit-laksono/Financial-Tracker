@@ -180,6 +180,12 @@ html[data-theme="dark"] [data-astryx-theme] {
     background-color: var(--color-accent);
     filter: brightness(1.04);
   }
+
+  /* Collapsed rail keeps the icon centered; the UANG theme's 12px inline
+     padding otherwise squeezes the icon into the 32px item. */
+  .ft-side-nav-collapsed .astryx-side-nav-item {
+    padding-inline: 0;
+  }
 }
 
 .no-scrollbar {

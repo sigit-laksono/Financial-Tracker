@@ -636,7 +636,7 @@ export function App() {
     );
   };
 
-  const navIconClass = sideNavCollapsed ? "w-5 h-5" : "w-4 h-4";
+  const navIconClass = sideNavCollapsed ? "w-5 h-5 shrink-0" : "w-4 h-4";
 
   const primaryNavItems: Array<{ id: TabId; label: string; icon: ReactNode }> = [
     { id: "overview", label: "Ringkasan", icon: <OverviewIcon className={navIconClass} /> },
@@ -702,6 +702,7 @@ export function App() {
   const sideNav = (
     <SideNav
       aria-label="Navigasi utama"
+      className={sideNavCollapsed ? "ft-side-nav-collapsed" : undefined}
       collapsible={{
         isCollapsed: sideNavCollapsed,
         onCollapsedChange: setSideNavCollapsed,
