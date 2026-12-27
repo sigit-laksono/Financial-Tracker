@@ -80,22 +80,26 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_USER: ${{ github.actor }}
         run: |
           set -euo pipefail
           mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          : "${VPS_SSH_KNOWN_HOSTS:?Set VPS_SSH_KNOWN_HOSTS secret}"
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
 
-          SSH_OPTS="-i ~/.ssh/deploy_key -p $VPS_PORT"
+          SSH_OPTS="-i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o BatchMode=yes"
           TARGET="$VPS_USER@$VPS_HOST"
 
-          ssh $SSH_OPTS "$TARGET" "mkdir -p /home/$VPS_USER/financial-tracker"
-          scp -i ~/.ssh/deploy_key -P "$VPS_PORT" compose.prod.yml "$TARGET:/home/$VPS_USER/financial-tracker/compose.yml"
+          ssh $SSH_OPTS -p "$VPS_PORT" "$TARGET" "mkdir -p /home/$VPS_USER/financial-tracker"
+          scp $SSH_OPTS -P "$VPS_PORT" compose.prod.yml "$TARGET:/home/$VPS_USER/financial-tracker/compose.yml"
 
-          printf '%s\n' "$GHCR_TOKEN" | ssh $SSH_OPTS "$TARGET" "
+          printf '%s\n' "$GHCR_TOKEN" | ssh $SSH_OPTS -p "$VPS_PORT" "$TARGET" "
             set -euo pipefail
             docker login ghcr.io -u '$GHCR_USER' --password-stdin
             cd /home/$VPS_USER/financial-tracker
