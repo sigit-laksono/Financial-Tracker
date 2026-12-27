@@ -1,6 +1,13 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import type { CategoryBucket } from "../../../shared/src/dtos";
+import { RupiahInput } from "../components/AstryxInputs";
 import {
   AlertIcon,
   BudgetIcon,
@@ -13,7 +20,6 @@ import {
 import { Badge, Button, Card, ModalSheet, StateView } from "../components/UI";
 import { api, ApiError, type BudgetCategorySummary, type CategoryDto } from "../lib/api";
 import {
-  formatDigitsInput,
   formatMonthTitle,
   formatPeriodRangeLabel,
   formatRupiah,
@@ -34,7 +40,7 @@ const BUCKET_SHORT_LABELS: Record<CategoryBucket, string> = {
 };
 
 const COLOR_PRESETS = [
-  "#00797a",
+  "#1b1b1b",
   "#009267",
   "#38bdf8",
   "#ff8a00",
@@ -70,7 +76,7 @@ export function BudgetPage({
   const [editingCategory, setEditingCategory] = useState<BudgetCategorySummary | null>(null);
   const [modalName, setModalName] = useState("");
   const [modalBucket, setModalBucket] = useState<CategoryBucket>("needs");
-  const [modalColor, setModalColor] = useState("#00797a");
+  const [modalColor, setModalColor] = useState("#1b1b1b");
   const [modalLimit, setModalLimit] = useState("");
   const [modalIsMandatory, setModalIsMandatory] = useState(false);
   const [modalError, setModalError] = useState("");
@@ -372,7 +378,7 @@ export function BudgetPage({
     setEditingCategory(cat);
     setModalName(cat.categoryName);
     setModalBucket(cat.bucket);
-    setModalColor(cat.color || "#00797a");
+    setModalColor(cat.color || "#1b1b1b");
     setModalLimit(cat.budgetLimit > 0 ? cat.budgetLimit.toLocaleString("id-ID") : "");
     setModalIsMandatory(categoryMandatoryMap.get(cat.categoryId) ?? false);
     setModalError("");
@@ -488,7 +494,7 @@ export function BudgetPage({
                     isOver
                       ? "bg-[var(--destructive)]"
                       : isWarning
-                        ? "bg-amber-500"
+                        ? "bg-[var(--color-warning)]"
                         : "bg-[var(--primary)]"
                   }`}
                   style={{ width: `${Math.min(100, percentUsed)}%` }}
@@ -677,8 +683,8 @@ export function BudgetPage({
       allocated: needs.allocated,
       spent: needs.spent,
       allocatedPercent: needs.allocatedPercent,
-      accentBg: "bg-sky-500",
-      accentText: "text-sky-700 dark:text-sky-300",
+      accentBg: "bg-[var(--color-info)]",
+      accentText: "text-[var(--color-text-info)]",
       dotColor: "#38bdf8",
     },
     {
@@ -687,8 +693,8 @@ export function BudgetPage({
       allocated: wants.allocated,
       spent: wants.spent,
       allocatedPercent: wants.allocatedPercent,
-      accentBg: "bg-amber-500",
-      accentText: "text-amber-700 dark:text-amber-300",
+      accentBg: "bg-[var(--color-warning)]",
+      accentText: "text-[var(--color-text-warning)]",
       dotColor: "#fb923c",
     },
     {
@@ -697,8 +703,8 @@ export function BudgetPage({
       allocated: savings.allocated,
       spent: savings.spent,
       allocatedPercent: savings.allocatedPercent,
-      accentBg: "bg-emerald-500",
-      accentText: "text-emerald-700 dark:text-emerald-300",
+      accentBg: "bg-[var(--color-success)]",
+      accentText: "text-[var(--color-text-success)]",
       dotColor: "#4ade80",
     },
   ];
@@ -984,85 +990,44 @@ export function BudgetPage({
             </div>
           )}
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="cat-name-input"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Nama Kategori <span className="text-[var(--destructive)]">*</span>
-            </label>
-            <input
-              id="cat-name-input"
-              type="text"
-              required
-              value={modalName}
-              onChange={(e) => setModalName(e.target.value)}
-              placeholder="Contoh: Kopi, Gym, Asuransi"
-              className="h-11 w-full rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-            />
-          </div>
+          <TextInput
+            label="Nama Kategori"
+            value={modalName}
+            onChange={setModalName}
+            placeholder="Contoh: Kopi, Gym, Asuransi"
+            isRequired
+            width="100%"
+          />
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="cat-bucket-select"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Kelompok Anggaran (Variabel Utama)
-            </label>
-            <select
-              id="cat-bucket-select"
-              value={modalBucket}
-              onChange={(e) => setModalBucket(e.target.value as CategoryBucket)}
-              className="h-11 w-full rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-            >
-              <option value="needs">Kebutuhan Hidup (Needs)</option>
-              <option value="wants">Keinginan & Gaya Hidup (Wants)</option>
-              <option value="savings">Tabungan & Utang (Savings & Debt)</option>
-            </select>
-          </div>
+          <Selector
+            label="Kelompok Anggaran (Variabel Utama)"
+            value={modalBucket}
+            onChange={(val) => {
+              if (val) setModalBucket(val as CategoryBucket);
+            }}
+            width="100%"
+            options={[
+              { value: "needs", label: "Kebutuhan Hidup (Needs)" },
+              { value: "wants", label: "Keinginan & Gaya Hidup (Wants)" },
+              { value: "savings", label: "Tabungan & Utang (Savings & Debt)" },
+            ]}
+          />
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="cat-limit-input"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Pagu Kategori Siklus Ini (Opsional)
-            </label>
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                Rp
-              </span>
-              <input
-                id="cat-limit-input"
-                type="text"
-                inputMode="numeric"
-                value={modalLimit}
-                onChange={(e) => setModalLimit(formatDigitsInput(e.target.value))}
-                placeholder="0"
-                className="h-11 w-full rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] pl-11 pr-3.5 font-mono text-sm font-bold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-              />
-            </div>
-            <p className="text-[11px] text-[var(--muted-foreground)]">
-              Batas belanja custom pada siklus {periodRangeLabel} untuk kategori ini.
-            </p>
-          </div>
+          <RupiahInput
+            label="Pagu Kategori Siklus Ini (Opsional)"
+            description={`Batas belanja custom pada siklus ${periodRangeLabel} untuk kategori ini.`}
+            value={modalLimit}
+            onChange={setModalLimit}
+            placeholder="0"
+          />
 
-          <label className="flex min-h-[44px] items-center gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={modalIsMandatory}
-              onChange={(e) => setModalIsMandatory(e.target.checked)}
-              className="h-4 w-4 accent-[var(--primary)]"
-            />
-            <div>
-              <span className="block text-xs font-bold text-[var(--foreground)]">
-                Tandai sebagai kategori wajib
-              </span>
-              <span className="block text-[11px] text-[var(--muted-foreground)]">
-                Kategori rutin penting yang harus diprioritaskan setiap siklus.
-              </span>
-            </div>
-          </label>
+          <CheckboxInput
+            label="Tandai sebagai kategori wajib"
+            description="Kategori rutin penting yang harus diprioritaskan setiap siklus."
+            value={modalIsMandatory}
+            onChange={setModalIsMandatory}
+            width="100%"
+          />
 
           <div className="space-y-1.5">
             <span className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
@@ -1167,17 +1132,17 @@ export function BudgetPage({
                 </strong>{" "}
                 ikut terhapus di semua siklus. Ketik nama kategori untuk melanjutkan.
               </p>
-              <input
-                type="text"
+              <TextInput
+                label="Ketik nama kategori untuk konfirmasi penghapusan"
+                isLabelHidden
                 value={deleteConfirmText}
-                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                onChange={setDeleteConfirmText}
                 placeholder={deletingCategory?.categoryName}
-                aria-label="Ketik nama kategori untuk konfirmasi penghapusan"
                 autoComplete="off"
                 autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                className="h-11 w-full rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--destructive)] focus:ring-2 focus:ring-[var(--destructive)]/20 transition-all"
+                hasAutoCorrect={false}
+                hasSpellCheck={false}
+                width="100%"
               />
             </div>
           )}
@@ -1204,56 +1169,29 @@ export function BudgetPage({
         }
       >
         <div className="space-y-4">
-          {/* Tab Switcher: Pemasukan | Diarsipkan */}
-          <div
-            role="tablist"
-            aria-label="Kelola kategori pemasukan dan arsip"
-            className="grid grid-cols-2 gap-1.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-1"
+          <SegmentedControl
+            label="Kelola kategori pemasukan dan arsip"
+            layout="fill"
+            value={incomeArchiveTab}
+            onChange={(val) => {
+              setIncomeArchiveTab(val as "income" | "archived");
+              setManageModalError("");
+              setConfirmDeleteArchivedId(null);
+              setEditingIncomeId(null);
+            }}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={incomeArchiveTab === "income"}
-              onClick={() => {
-                setIncomeArchiveTab("income");
-                setManageModalError("");
-                setConfirmDeleteArchivedId(null);
-              }}
-              className={`min-h-[40px] rounded-[10px] px-3 text-xs font-bold transition-all ${
-                incomeArchiveTab === "income"
-                  ? "bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)] shadow-xs"
-                  : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-              }`}
-            >
-              Pemasukan ({incomeCategories.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={incomeArchiveTab === "archived"}
-              onClick={() => {
-                setIncomeArchiveTab("archived");
-                setManageModalError("");
-                setEditingIncomeId(null);
-              }}
-              className={`min-h-[40px] rounded-[10px] px-3 text-xs font-bold transition-all ${
-                incomeArchiveTab === "archived"
-                  ? "bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)] shadow-xs"
-                  : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-              }`}
-            >
-              Diarsipkan ({archivedCategories.length})
-            </button>
-          </div>
+            <SegmentedControlItem
+              value="income"
+              label={`Pemasukan (${incomeCategories.length})`}
+            />
+            <SegmentedControlItem
+              value="archived"
+              label={`Diarsipkan (${archivedCategories.length})`}
+            />
+          </SegmentedControl>
 
           {manageModalError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-[12px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
-            >
-              <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{manageModalError}</span>
-            </div>
+            <Banner status="error" title={manageModalError} collapsible={false} />
           )}
 
           {incomeArchiveTab === "income" ? (
@@ -1261,42 +1199,32 @@ export function BudgetPage({
               {/* Form Singkat Tambah Kategori Pemasukan */}
               <form
                 onSubmit={handleAddIncomeCategory}
-                className="space-y-2.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-3.5"
+                className="space-y-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5"
               >
-                <label
-                  htmlFor="new-income-category-input"
-                  className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-                >
-                  Tambah Kategori Pemasukan Baru
-                </label>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <input
-                    id="new-income-category-input"
-                    type="text"
-                    value={newIncomeName}
-                    onChange={(e) => {
-                      setNewIncomeName(e.target.value);
-                      if (newIncomeError) setNewIncomeError("");
-                    }}
-                    placeholder="Contoh: Gaji, Bonus, Freelance, Dividen"
-                    className="h-11 flex-1 rounded-[12px] border border-[var(--control-border)] bg-[var(--card)] px-3.5 text-sm font-semibold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-                  />
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <div className="flex-1">
+                    <TextInput
+                      label="Tambah Kategori Pemasukan Baru"
+                      value={newIncomeName}
+                      onChange={(val) => {
+                        setNewIncomeName(val);
+                        if (newIncomeError) setNewIncomeError("");
+                      }}
+                      placeholder="Contoh: Gaji, Bonus, Freelance, Dividen"
+                      status={newIncomeError ? { type: "error", message: newIncomeError } : undefined}
+                      width="100%"
+                    />
+                  </div>
                   <Button
                     type="submit"
                     disabled={createIncomeCategoryMutation.isPending}
+                    isLoading={createIncomeCategoryMutation.isPending}
                     className="gap-1.5 shrink-0"
                   >
                     <PlusIcon className="w-4 h-4" />
-                    <span>
-                      {createIncomeCategoryMutation.isPending ? "Menambah..." : "Tambah"}
-                    </span>
+                    <span>Tambah</span>
                   </Button>
                 </div>
-                {newIncomeError && (
-                  <p role="alert" className="text-xs text-[var(--destructive)] font-semibold">
-                    {newIncomeError}
-                  </p>
-                )}
               </form>
 
               {/* Daftar Kategori Pemasukan Aktif */}
@@ -1326,18 +1254,18 @@ export function BudgetPage({
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              aria-label={`Edit kategori ${cat.name}`}
+                            <IconButton
+                              label={`Edit kategori ${cat.name}`}
+                              variant="secondary"
+                              size="sm"
+                              icon={<EditIcon className="w-4 h-4" />}
                               onClick={() =>
                                 isEditing ? setEditingIncomeId(null) : startEditIncomeCategory(cat)
                               }
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--control-border)] text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors"
-                            >
-                              <EditIcon className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
+                            />
+                            <Button
+                              variant="secondary"
+                              size="sm"
                               disabled={manageCategoryMutation.isPending}
                               onClick={() =>
                                 manageCategoryMutation.mutate({
@@ -1346,35 +1274,35 @@ export function BudgetPage({
                                   successMessage: `Kategori "${cat.name}" diarsipkan`,
                                 })
                               }
-                              className="inline-flex min-h-[40px] items-center rounded-[10px] border border-[var(--control-border)] px-3 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors disabled:opacity-45"
                             >
                               Arsipkan
-                            </button>
+                            </Button>
                           </div>
                         </div>
 
                         {isEditing && (
                           <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2.5">
-                            <input
-                              type="text"
-                              aria-label={`Ubah nama kategori ${cat.name}`}
-                              value={editingIncomeName}
-                              onChange={(e) => setEditingIncomeName(e.target.value)}
-                              className="h-10 flex-1 min-w-[160px] rounded-[10px] border border-[var(--control-border)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
-                            />
+                            <div className="min-w-[160px] flex-1">
+                              <TextInput
+                                label={`Ubah nama kategori ${cat.name}`}
+                                isLabelHidden
+                                value={editingIncomeName}
+                                onChange={setEditingIncomeName}
+                                width="100%"
+                                size="sm"
+                              />
+                            </div>
                             <Button
-                              type="button"
+                              size="sm"
                               disabled={manageCategoryMutation.isPending}
                               onClick={() => handleSaveIncomeEdit(cat)}
-                              className="min-h-[40px] px-3.5 text-xs"
                             >
                               Simpan
                             </Button>
                             <Button
-                              type="button"
+                              size="sm"
                               variant="secondary"
                               onClick={() => setEditingIncomeId(null)}
-                              className="min-h-[40px] px-3 text-xs"
                             >
                               Batal
                             </Button>
@@ -1443,7 +1371,7 @@ export function BudgetPage({
                               onClick={() =>
                                 setConfirmDeleteArchivedId(isConfirmingDelete ? null : cat.id)
                               }
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--control-border)] text-[var(--muted-foreground)] hover:bg-rose-50 hover:text-[var(--destructive)] dark:hover:bg-rose-950/30 transition-colors"
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--control-border)] text-[var(--muted-foreground)] hover:bg-[var(--color-error-muted)]/40 hover:text-[var(--destructive)] transition-colors"
                             >
                               <TrashIcon className="w-4 h-4" />
                             </button>

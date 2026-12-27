@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card } from "@astryxdesign/core/Card";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { SelectableCard } from "@astryxdesign/core/SelectableCard";
+import { Selector } from "@astryxdesign/core/Selector";
+import { RupiahInput } from "../../components/AstryxInputs";
 import { Button } from "../../components/UI";
 import { api, ApiError, type DashboardDto } from "../../lib/api";
-import { formatDigitsInput, formatRupiah, parsePositiveInt } from "../../lib/format";
+import { formatRupiah, parsePositiveInt } from "../../lib/format";
 import { budgetKeys } from "../../lib/queryKeys";
 
 export function CycleBudgetTab({
@@ -14,25 +19,23 @@ export function CycleBudgetTab({
 }) {
   const queryClient = useQueryClient();
 
-  const [grossSalary, setGrossSalary] = useState(data.settings.grossSalary.toLocaleString("id-ID"));
-  const [payrollDeduction, setPayrollDeduction] = useState(
-    data.settings.payrollDeduction.toLocaleString("id-ID"),
-  );
-  const [netSalary, setNetSalary] = useState(data.settings.netSalary.toLocaleString("id-ID"));
+  const [grossSalary, setGrossSalary] = useState(String(data.settings.grossSalary));
+  const [payrollDeduction, setPayrollDeduction] = useState(String(data.settings.payrollDeduction));
+  const [netSalary, setNetSalary] = useState(String(data.settings.netSalary));
   const [cycleType, setCycleType] = useState<"monthly" | "gajian">(
     data.settings.gajianStartDay === 1 ? "monthly" : "gajian",
   );
-  const [gajianStartDay, setGajianStartDay] = useState(String(data.settings.gajianStartDay));
+  const [gajianStartDay, setGajianStartDay] = useState(data.settings.gajianStartDay);
   const [defaultSalaryWalletId, setDefaultSalaryWalletId] = useState<number | null>(
     data.settings.defaultSalaryWalletId ?? null,
   );
 
   useEffect(() => {
-    setGrossSalary(data.settings.grossSalary.toLocaleString("id-ID"));
-    setPayrollDeduction(data.settings.payrollDeduction.toLocaleString("id-ID"));
-    setNetSalary(data.settings.netSalary.toLocaleString("id-ID"));
+    setGrossSalary(String(data.settings.grossSalary));
+    setPayrollDeduction(String(data.settings.payrollDeduction));
+    setNetSalary(String(data.settings.netSalary));
     setCycleType(data.settings.gajianStartDay === 1 ? "monthly" : "gajian");
-    setGajianStartDay(String(data.settings.gajianStartDay));
+    setGajianStartDay(data.settings.gajianStartDay);
     setDefaultSalaryWalletId(data.settings.defaultSalaryWalletId ?? null);
   }, [data.settings]);
 
@@ -61,7 +64,7 @@ export function CycleBudgetTab({
         grossSalary: parsedGross,
         payrollDeduction: parsedDeduction,
         netSalary: parsedNet,
-        gajianStartDay: Number(gajianStartDay),
+        gajianStartDay: cycleType === "monthly" ? 1 : gajianStartDay,
         defaultSalaryWalletId: defaultSalaryWalletId || null,
       });
     },
@@ -74,15 +77,16 @@ export function CycleBudgetTab({
     },
   });
 
+  const activeLiquidWallets = data.wallets.filter((w) => w.isActive && w.type !== "credit_card");
+
   return (
-    <div className="space-y-6">
-      {/* Salary & Cycle Rules */}
-      <div className="rounded-[18px] border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 shadow-xs space-y-5">
+    <Card variant="default" padding={5}>
+      <div className="space-y-5">
         <div>
-          <h2 className="text-base font-bold text-[var(--foreground)]">
-            Aturan Gaji & Siklus Anggaran
+          <h2 className="text-base font-bold text-[var(--color-text-primary)]">
+            Aturan Gaji &amp; Siklus Anggaran
           </h2>
-          <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
+          <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
             Tentukan bagaimana periode anggaran bulanan Anda dihitung (Bulan Kalender atau Siklus
             Gajian).
           </p>
@@ -95,203 +99,117 @@ export function CycleBudgetTab({
           }}
           className="space-y-5"
         >
-          {/* Pilihan Mode Siklus Anggaran */}
-          <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 space-y-3.5">
-            <span className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
+          <div className="space-y-3 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Mode Siklus Anggaran Utama
             </span>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label
-                className={`flex cursor-pointer items-start gap-3 rounded-[14px] border p-3.5 transition-all ${
-                  cycleType === "monthly"
-                    ? "border-[var(--primary)] bg-[var(--card)] ring-2 ring-[var(--primary)]/25 shadow-xs"
-                    : "border-[var(--border)] bg-[var(--card)]/70 hover:border-[var(--control-border)]"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="cycleType"
-                  value="monthly"
-                  checked={cycleType === "monthly"}
-                  onChange={() => {
+              <SelectableCard
+                label="Bulanan Kalender (Tgl 1 - Akhir Bulan)"
+                isSelected={cycleType === "monthly"}
+                onChange={(selected) => {
+                  if (selected) {
                     setCycleType("monthly");
-                    setGajianStartDay("1");
-                  }}
-                  className="mt-1 h-4 w-4 accent-[var(--primary)]"
-                />
-                <div>
-                  <span className="block text-sm font-bold text-[var(--foreground)]">
+                    setGajianStartDay(1);
+                  }
+                }}
+              >
+                <div className="space-y-1">
+                  <span className="block text-sm font-bold text-[var(--color-text-primary)]">
                     Bulanan Kalender (Tgl 1 - Akhir Bulan)
                   </span>
-                  <span className="block text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
+                  <span className="block text-xs leading-relaxed text-[var(--color-text-secondary)]">
                     Anggaran dihitung per 1 bulan kalender (contoh: 1 Okt s/d 31 Okt). Cocok untuk
                     pebisnis atau penghasilan awal bulan.
                   </span>
                 </div>
-              </label>
+              </SelectableCard>
 
-              <label
-                className={`flex cursor-pointer items-start gap-3 rounded-[14px] border p-3.5 transition-all ${
-                  cycleType === "gajian"
-                    ? "border-[var(--primary)] bg-[var(--card)] ring-2 ring-[var(--primary)]/25 shadow-xs"
-                    : "border-[var(--border)] bg-[var(--card)]/70 hover:border-[var(--control-border)]"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="cycleType"
-                  value="gajian"
-                  checked={cycleType === "gajian"}
-                  onChange={() => {
+              <SelectableCard
+                label="Siklus Gajian (Payroll Cycle)"
+                isSelected={cycleType === "gajian"}
+                onChange={(selected) => {
+                  if (selected) {
                     setCycleType("gajian");
-                    if (gajianStartDay === "1") {
-                      setGajianStartDay("25");
+                    if (gajianStartDay === 1) {
+                      setGajianStartDay(25);
                     }
-                  }}
-                  className="mt-1 h-4 w-4 accent-[var(--primary)]"
-                />
-                <div>
-                  <span className="block text-sm font-bold text-[var(--foreground)]">
+                  }
+                }}
+              >
+                <div className="space-y-1">
+                  <span className="block text-sm font-bold text-[var(--color-text-primary)]">
                     Siklus Gajian (Payroll Cycle)
                   </span>
-                  <span className="block text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">
+                  <span className="block text-xs leading-relaxed text-[var(--color-text-secondary)]">
                     Anggaran dihitung dari tanggal gajian bulan ini s/d H-1 gajian berikutnya
                     (contoh: 25 Okt s/d 24 Nov).
                   </span>
                 </div>
-              </label>
+              </SelectableCard>
             </div>
 
             {cycleType === "gajian" && (
-              <div className="pt-2 sm:w-1/2 space-y-1.5">
-                <label
-                  htmlFor="set-gajian"
-                  className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-                >
-                  Tanggal Gajian Setiap Bulan (1 - 28)
-                </label>
-                <input
-                  id="set-gajian"
-                  type="number"
+              <div className="pt-1 sm:w-1/2">
+                <NumberInput
+                  label="Tanggal Gajian Setiap Bulan (1 - 28)"
+                  value={gajianStartDay}
+                  onChange={(val) => setGajianStartDay(Math.max(1, Math.min(28, Math.round(val || 1))))}
                   min={1}
                   max={28}
-                  value={gajianStartDay}
-                  onChange={(e) => setGajianStartDay(e.target.value)}
-                  className="min-h-[44px] w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] tabular-nums font-mono focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
+                  isIntegerOnly
+                  hasNumberSteppers
+                  description={`Periode aktif berjalan dari tanggal ${gajianStartDay} bulan ini sampai tanggal ${Math.max(1, gajianStartDay - 1)} bulan berikutnya.`}
+                  width="100%"
                 />
-                <p className="text-[11px] text-[var(--muted-foreground)]">
-                  Periode aktif akan berjalan dari tanggal {gajianStartDay} bulan ini sampai tanggal{" "}
-                  {Math.max(1, Number(gajianStartDay) - 1)} bulan berikutnya.
-                </p>
               </div>
             )}
           </div>
 
-          {/* Form Gaji & Payroll */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="set-net"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                Gaji Bersih / Take-Home Pay (Rp)
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-[var(--muted-foreground)]">
-                  Rp
-                </span>
-                <input
-                  id="set-net"
-                  inputMode="numeric"
-                  value={netSalary}
-                  onChange={(e) => setNetSalary(formatDigitsInput(e.target.value))}
-                  placeholder="0"
-                  className="min-h-[44px] w-full rounded-[14px] bg-[var(--surface)] border border-[var(--control-border)] pl-11 pr-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] font-mono tabular-nums focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="set-gross"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                Gaji Kotor (Rp)
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-[var(--muted-foreground)]">
-                  Rp
-                </span>
-                <input
-                  id="set-gross"
-                  inputMode="numeric"
-                  value={grossSalary}
-                  onChange={(e) => setGrossSalary(formatDigitsInput(e.target.value))}
-                  placeholder="0"
-                  className="min-h-[44px] w-full rounded-[14px] bg-[var(--surface)] border border-[var(--control-border)] pl-11 pr-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] font-mono tabular-nums focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="set-ded"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                Potongan Kantor (Rp)
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-[var(--muted-foreground)]">
-                  Rp
-                </span>
-                <input
-                  id="set-ded"
-                  inputMode="numeric"
-                  value={payrollDeduction}
-                  onChange={(e) => setPayrollDeduction(formatDigitsInput(e.target.value))}
-                  placeholder="0"
-                  className="min-h-[44px] w-full rounded-[14px] bg-[var(--surface)] border border-[var(--control-border)] pl-11 pr-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] font-mono tabular-nums focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-                />
-              </div>
-            </div>
+            <RupiahInput
+              label="Gaji Bersih / Take-Home Pay (Rp)"
+              value={netSalary}
+              onChange={setNetSalary}
+            />
+            <RupiahInput
+              label="Gaji Kotor (Rp)"
+              value={grossSalary}
+              onChange={setGrossSalary}
+            />
+            <RupiahInput
+              label="Potongan Kantor (Rp)"
+              value={payrollDeduction}
+              onChange={setPayrollDeduction}
+            />
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="set-def-salary-wallet"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Dompet Penerima Gaji Default
-            </label>
-            <select
-              id="set-def-salary-wallet"
-              value={defaultSalaryWalletId ?? ""}
-              onChange={(e) =>
-                setDefaultSalaryWalletId(e.target.value ? Number(e.target.value) : null)
-              }
-              className="h-11 w-full rounded-[14px] bg-[var(--surface)] border border-[var(--control-border)] px-4 text-sm font-semibold text-[var(--foreground)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-            >
-              <option value="">Otomatis (Dompet Bank Utama)</option>
-              {data.wallets
-                .filter((w) => w.isActive && w.type !== "credit_card")
-                .map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name} ({w.role === "savings" ? "Tabungan" : "Harian"}) · Saldo:{" "}
-                    {formatRupiah(w.balance)}
-                  </option>
-                ))}
-            </select>
-          </div>
+          <Selector
+            label="Dompet Penerima Gaji Default"
+            value={defaultSalaryWalletId !== null ? String(defaultSalaryWalletId) : ""}
+            onChange={(val) => setDefaultSalaryWalletId(val ? Number(val) : null)}
+            width="100%"
+            options={[
+              { value: "", label: "Otomatis (Dompet Bank Utama)" },
+              ...activeLiquidWallets.map((w) => ({
+                value: String(w.id),
+                label: `${w.name} (${w.role === "savings" ? "Tabungan" : "Harian"}) · Saldo: ${formatRupiah(w.balance)}`,
+              })),
+            ]}
+          />
 
-          <div className="flex border-t border-[var(--border)] pt-3">
+          <div className="flex border-t border-[var(--color-border)] pt-3">
             <Button
               type="submit"
               disabled={settingsMutation.isPending}
-              className="w-full sm:w-auto sm:ml-auto min-h-[44px] rounded-[14px] px-5 font-bold"
+              isLoading={settingsMutation.isPending}
+              className="w-full sm:ml-auto sm:w-auto"
             >
-              {settingsMutation.isPending ? "Menyimpan..." : "Simpan Aturan Gaji & Siklus"}
+              Simpan Aturan Gaji &amp; Siklus
             </Button>
           </div>
         </form>
       </div>
-    </div>
+    </Card>
   );
 }

@@ -1,5 +1,9 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Card } from "@astryxdesign/core/Card";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { backupSnapshotV2Schema } from "../../../../shared/src/schemas";
 import { AlertIcon, CheckIcon, DownloadIcon, TrashIcon, UploadIcon } from "../../components/Icons";
 import { Button, ModalSheet } from "../../components/UI";
@@ -174,7 +178,8 @@ export function DataBackupTab({
   return (
     <div className="space-y-6">
       {/* Export Section */}
-      <div className="rounded-[18px] border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 shadow-xs space-y-5">
+      <Card variant="default" padding={5}>
+        <div className="space-y-5">
         <div>
           <h2 className="text-base font-bold text-[var(--foreground)]">Cadangan & Ekspor Data</h2>
           <p className="text-xs text-[var(--muted-foreground)] mt-0.5 leading-relaxed">
@@ -187,49 +192,46 @@ export function DataBackupTab({
           </p>
         </div>
 
-        <div className="flex flex-col gap-4 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1.5 flex-1 min-w-0">
-            <label
-              htmlFor="export-period-select"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Pilih Rentang Waktu Ekspor
-            </label>
-            <select
-              id="export-period-select"
+        <div className="flex flex-col gap-4 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex-1 min-w-0 sm:max-w-[320px]">
+            <Selector
+              label="Pilih Rentang Waktu Ekspor"
               value={exportPeriod}
-              onChange={(e) => setExportPeriod(e.target.value)}
-              className="h-11 w-full sm:w-auto sm:min-w-[260px] rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 text-sm font-semibold text-[var(--foreground)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-            >
-              <option value="all">Semua Periode (Pencadangan Total)</option>
-              {data.availablePeriods.map((p) => (
-                <option key={p} value={p}>
-                  Siklus {data.cycle === "cc" ? "CC" : "Gajian"} {formatMonthTitle(p)}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => {
+                if (val) setExportPeriod(val);
+              }}
+              width="100%"
+              options={[
+                { value: "all", label: "Semua Periode (Pencadangan Total)" },
+                ...data.availablePeriods.map((p) => ({
+                  value: p,
+                  label: `Siklus ${data.cycle === "cc" ? "CC" : "Gajian"} ${formatMonthTitle(p)}`,
+                })),
+              ]}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center">
             <a
               href={csvUrl}
               download
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-[14px] border border-[var(--control-border)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors shadow-xs whitespace-nowrap"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-md,8px)] border border-[var(--control-border)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors whitespace-nowrap"
             >
-              <DownloadIcon className="w-4 h-4 text-[var(--primary)] shrink-0" />
+              <DownloadIcon className="w-4 h-4 shrink-0" />
               <span>Unduh CSV</span>
             </a>
             <a
               href={jsonUrl}
               download
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-[14px] border border-[var(--control-border)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors shadow-xs whitespace-nowrap"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-md,8px)] border border-[var(--control-border)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors whitespace-nowrap"
             >
-              <DownloadIcon className="w-4 h-4 text-[var(--primary)] shrink-0" />
+              <DownloadIcon className="w-4 h-4 shrink-0" />
               <span>Unduh JSON</span>
             </a>
           </div>
         </div>
-      </div>
+        </div>
+      </Card>
 
       {/* Import / Restore Section */}
       <div className="rounded-[18px] border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 shadow-xs space-y-5">
@@ -351,14 +353,12 @@ export function DataBackupTab({
         )}
 
         {fileParseError && (
-          <p role="alert" className="text-xs font-semibold text-[var(--destructive)]">
-            {fileParseError}
-          </p>
+          <Banner status="error" title={fileParseError} collapsible={false} />
         )}
       </div>
 
       {/* Danger Zone: Reset Database */}
-      <div className="rounded-[18px] border border-rose-200 dark:border-rose-900/40 bg-[var(--card)] p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="rounded-[18px] border border-[var(--color-border-error)]/40 bg-[var(--card)] p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2 text-[var(--destructive)]">
           <AlertIcon className="w-5 h-5" />
           <h3 className="text-base font-bold">Zona Bahaya: Reset Database</h3>
@@ -395,7 +395,7 @@ export function DataBackupTab({
           </div>
 
           {/* Opsi 2: Reset Total / Mulai dari Nol */}
-          <div className="flex flex-col justify-between rounded-[14px] border border-rose-200 dark:border-rose-900/40 bg-rose-50/40 dark:bg-rose-950/20 p-4 space-y-3.5">
+          <div className="flex flex-col justify-between rounded-[14px] border border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/30 p-4 space-y-3.5">
             <div className="space-y-1">
               <h4 className="text-sm font-bold text-[var(--destructive)]">
                 Reset Total (Mulai Dari Nol)
@@ -453,37 +453,24 @@ export function DataBackupTab({
         }
       >
         <div className="space-y-4">
-          <div className="rounded-[14px] border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+          <div className="rounded-[14px] border border-[var(--color-border-warning)]/40 bg-[var(--color-warning-muted)]/50 p-4 text-xs text-[var(--color-on-warning-muted)] leading-relaxed">
             Pastikan Anda sudah memilih file cadangan yang benar ({backupPreview?.fileName}). Ketik{" "}
             <strong className="font-mono font-bold">IMPORT_CONFIRMED</strong> di bawah ini untuk
             melanjutkan pemulihan data:
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="import-confirm-text"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Ketik IMPORT_CONFIRMED
-            </label>
-            <input
-              id="import-confirm-text"
-              type="text"
-              value={importConfirmInput}
-              onChange={(e) => {
-                setImportConfirmInput(e.target.value);
-                setImportError("");
-              }}
-              placeholder="IMPORT_CONFIRMED"
-              className="min-h-[44px] w-full rounded-[14px] bg-[var(--surface)] border border-[var(--control-border)] px-4 py-2.5 text-sm font-mono font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-            />
-          </div>
+          <TextInput
+            label="Ketik IMPORT_CONFIRMED"
+            value={importConfirmInput}
+            onChange={(val) => {
+              setImportConfirmInput(val);
+              setImportError("");
+            }}
+            placeholder="IMPORT_CONFIRMED"
+            width="100%"
+          />
 
-          {importError && (
-            <p role="alert" className="text-xs font-semibold text-[var(--destructive)]">
-              {importError}
-            </p>
-          )}
+          {importError && <Banner status="error" title={importError} collapsible={false} />}
         </div>
       </ModalSheet>
 
@@ -529,7 +516,7 @@ export function DataBackupTab({
         }
       >
         <div className="space-y-4">
-          <div className="rounded-[14px] border border-rose-200 dark:border-rose-900/40 bg-rose-50 dark:bg-rose-950/30 p-4 text-xs text-[var(--destructive)] leading-relaxed">
+          <div className="rounded-[14px] border border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/40 p-4 text-xs text-[var(--destructive)] leading-relaxed">
             {resetMode === "all" ? (
               <>
                 Ketik teks konfirmasi <strong className="font-mono font-bold">RESET_ALL_CONFIRMED</strong>{" "}
@@ -543,31 +530,18 @@ export function DataBackupTab({
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="reset-confirm-text"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Ketik {resetMode === "all" ? "RESET_ALL_CONFIRMED" : "RESET_CONFIRMED"}
-            </label>
-            <input
-              id="reset-confirm-text"
-              type="text"
-              value={resetConfirmInput}
-              onChange={(e) => {
-                setResetConfirmInput(e.target.value);
-                setResetError("");
-              }}
-              placeholder={resetMode === "all" ? "RESET_ALL_CONFIRMED" : "RESET_CONFIRMED"}
-              className="min-h-[44px] w-full rounded-[14px] bg-[var(--surface)] border border-[var(--control-border)] px-4 py-2.5 text-sm font-mono font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-            />
-          </div>
+          <TextInput
+            label={`Ketik ${resetMode === "all" ? "RESET_ALL_CONFIRMED" : "RESET_CONFIRMED"}`}
+            value={resetConfirmInput}
+            onChange={(val) => {
+              setResetConfirmInput(val);
+              setResetError("");
+            }}
+            placeholder={resetMode === "all" ? "RESET_ALL_CONFIRMED" : "RESET_CONFIRMED"}
+            width="100%"
+          />
 
-          {resetError && (
-            <p role="alert" className="text-xs font-semibold text-[var(--destructive)]">
-              {resetError}
-            </p>
-          )}
+          {resetError && <Banner status="error" title={resetError} collapsible={false} />}
         </div>
       </ModalSheet>
     </div>

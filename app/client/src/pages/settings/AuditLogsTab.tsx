@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Card } from "@astryxdesign/core/Card";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Badge, Button, StateView } from "../../components/UI";
 import { api, type AuditLogDto } from "../../lib/api";
 import { formatMonthTitle, formatRupiah, formatShortDate } from "../../lib/format";
@@ -290,13 +293,9 @@ function PayloadDetailPanel({
         </div>
 
         {hasPayload && (
-          <button
-            type="button"
-            onClick={onToggleRaw}
-            className="inline-flex min-h-[36px] items-center rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors whitespace-nowrap"
-          >
+          <Button variant="secondary" size="sm" onClick={onToggleRaw}>
             {showRaw ? "Sembunyikan JSON Mentah" : "Lihat JSON Mentah"}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -433,7 +432,8 @@ export function AuditLogsTab() {
   );
 
   return (
-    <div className="rounded-[18px] border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 shadow-xs space-y-5">
+    <Card variant="default" padding={5}>
+      <div className="space-y-5">
       <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 className="text-base font-bold text-[var(--foreground)]">
@@ -446,34 +446,41 @@ export function AuditLogsTab() {
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-          <input
-            type="search"
-            aria-label="Cari log aktivitas"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari aksi, entitas, atau detail..."
-            className="h-11 w-full sm:w-56 rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-          />
-          <select
-            id="audit-filter-entity"
-            aria-label="Filter entitas log audit"
-            value={selectedEntity}
-            onChange={(e) => {
-              setSelectedEntity(e.target.value);
-              setOffset(0);
-            }}
-            className="h-11 w-full sm:w-auto rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--foreground)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-          >
-            <option value="">Semua Entitas</option>
-            <option value="transaction">Transaksi</option>
-            <option value="wallet">Dompet</option>
-            <option value="debt_account">Utang &amp; Cicilan</option>
-            <option value="installment">Jadwal Angsuran</option>
-            <option value="salary">Gaji</option>
-            <option value="recurring_rule">Tagihan Rutin</option>
-            <option value="settings">Pengaturan</option>
-            <option value="auth">Keamanan / PIN</option>
-          </select>
+          <div className="w-full sm:w-56">
+            <TextInput
+              type="search"
+              label="Cari log aktivitas"
+              isLabelHidden
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Cari aksi, entitas, atau detail..."
+              hasClear
+              width="100%"
+            />
+          </div>
+          <div className="w-full sm:w-48">
+            <Selector
+              label="Filter entitas log audit"
+              isLabelHidden
+              value={selectedEntity}
+              onChange={(val) => {
+                setSelectedEntity(val ?? "");
+                setOffset(0);
+              }}
+              width="100%"
+              options={[
+                { value: "", label: "Semua Entitas" },
+                { value: "transaction", label: "Transaksi" },
+                { value: "wallet", label: "Dompet" },
+                { value: "debt_account", label: "Utang & Cicilan" },
+                { value: "installment", label: "Jadwal Angsuran" },
+                { value: "salary", label: "Gaji" },
+                { value: "recurring_rule", label: "Tagihan Rutin" },
+                { value: "settings", label: "Pengaturan" },
+                { value: "auth", label: "Keamanan / PIN" },
+              ]}
+            />
+          </div>
         </div>
       </div>
 
@@ -621,6 +628,7 @@ export function AuditLogsTab() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </Card>
   );
 }

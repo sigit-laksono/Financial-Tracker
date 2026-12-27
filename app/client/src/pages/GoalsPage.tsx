@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { RupiahInput, toIsoDate } from "../components/AstryxInputs";
 import { api, ApiError, type GoalDto, type WalletDto } from "../lib/api";
 import {
   formatCompactRupiah,
-  formatDigitsInput,
   formatRupiah,
   parsePositiveInt,
 } from "../lib/format";
@@ -501,128 +506,60 @@ function GoalFormModal({
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="goal-name"
-            className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-          >
-            Nama Target Tabungan
-          </label>
-          <input
-            id="goal-name"
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Contoh: Dana Darurat, DP Rumah"
-            className="h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+        <TextInput
+          label="Nama Target Tabungan"
+          value={name}
+          onChange={setName}
+          placeholder="Contoh: Dana Darurat, DP Rumah"
+          isRequired
+          width="100%"
+        />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <RupiahInput
+            label="Target Nominal (Rp)"
+            value={targetAmount}
+            onChange={setTargetAmount}
+            placeholder="15.000.000"
+            isRequired
+          />
+
+          <RupiahInput
+            label="Saldo Terkumpul Saat Ini (Rp)"
+            value={currentAmount}
+            onChange={setCurrentAmount}
+            placeholder="0"
           />
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="goal-target"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Target Nominal (Rp)
-            </label>
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                Rp
-              </span>
-              <input
-                id="goal-target"
-                inputMode="numeric"
-                required
-                value={targetAmount}
-                onChange={(e) => setTargetAmount(formatDigitsInput(e.target.value))}
-                placeholder="15.000.000"
-                className="tabular-nums h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] pl-11 pr-3.5 text-sm font-bold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="goal-current"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Saldo Terkumpul Saat Ini (Rp)
-            </label>
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                Rp
-              </span>
-              <input
-                id="goal-current"
-                inputMode="numeric"
-                value={currentAmount}
-                onChange={(e) => setCurrentAmount(formatDigitsInput(e.target.value))}
-                placeholder="0"
-                className="tabular-nums h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] pl-11 pr-3.5 text-sm font-bold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="goal-date"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Target Waktu Tercapai (Opsional)
-            </label>
-            <input
-              id="goal-date"
-              type="date"
-              value={targetDate}
-              onChange={(e) => setTargetDate(e.target.value)}
-              className="tabular-nums h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="goal-wallet"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Tautkan ke Dompet (Opsional)
-            </label>
-            <select
-              id="goal-wallet"
-              value={walletId ?? ""}
-              onChange={(e) => setWalletId(e.target.value ? Number(e.target.value) : undefined)}
-              className="h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-            >
-              <option value="">Semua Dompet / Saldo Bersama</option>
-              {liquidWallets.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Emergency Fund Checkbox */}
-        <label className="flex items-center gap-2.5 cursor-pointer select-none p-3 rounded-[12px] bg-[var(--surface)] border border-[var(--border)]">
-          <input
-            type="checkbox"
-            checked={isEmergencyFund}
-            onChange={(e) => setIsEmergencyFund(e.target.checked)}
-            className="h-4 w-4 rounded accent-[var(--primary)]"
+          <DateInput
+            label="Target Waktu Tercapai (Opsional)"
+            value={toIsoDate(targetDate)}
+            onChange={(val) => setTargetDate(val ?? "")}
+            hasClear
+            width="100%"
           />
-          <div>
-            <span className="text-xs font-bold text-[var(--foreground)] block">
-              Tandai sebagai Pos Dana Darurat (Emergency Fund)
-            </span>
-            <span className="text-[11px] text-[var(--muted-foreground)] block">
-              Saldo pos ini akan otomatis dihitung ke dalam metrik ketahanan hidup (Runway Bulan).
-            </span>
-          </div>
-        </label>
+
+          <Selector
+            label="Tautkan ke Dompet (Opsional)"
+            value={walletId !== undefined ? String(walletId) : ""}
+            onChange={(val) => setWalletId(val ? Number(val) : undefined)}
+            width="100%"
+            options={[
+              { value: "", label: "Semua Dompet / Saldo Bersama" },
+              ...liquidWallets.map((w) => ({ value: String(w.id), label: w.name })),
+            ]}
+          />
+        </div>
+
+        <CheckboxInput
+          label="Tandai sebagai Pos Dana Darurat (Emergency Fund)"
+          description="Saldo pos ini akan otomatis dihitung ke dalam metrik ketahanan hidup (Runway Bulan)."
+          value={isEmergencyFund}
+          onChange={setIsEmergencyFund}
+          width="100%"
+        />
       </form>
     </ModalSheet>
   );
@@ -738,85 +675,48 @@ function ContributeModal({
         }}
         className="space-y-4"
       >
-        {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-[14px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
-          >
-            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+        {error && <Banner status="error" title={error} collapsible={false} />}
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="contrib-amount"
-            className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-          >
-            Nominal Setoran (Rp)
-          </label>
-          <div className="relative">
-            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-              Rp
-            </span>
-            <input
-              id="contrib-amount"
-              inputMode="numeric"
-              required
-              value={amount}
-              onChange={(e) => setAmount(formatDigitsInput(e.target.value))}
-              placeholder="0"
-              className="tabular-nums h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] pl-11 pr-3.5 text-sm font-bold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono"
-            />
-          </div>
-          {isOverdraft && selectedWallet && (
-            <p role="alert" className="text-xs font-semibold text-[var(--destructive)]">
-              Nominal melebihi saldo {selectedWallet.name} ({formatRupiah(selectedWallet.balance, isMasked)}).
-            </p>
-          )}
-        </div>
+        <RupiahInput
+          label="Nominal Setoran (Rp)"
+          value={amount}
+          onChange={setAmount}
+          placeholder="0"
+          isRequired
+          status={
+            isOverdraft && selectedWallet
+              ? {
+                  type: "error",
+                  message: `Nominal melebihi saldo ${selectedWallet.name} (${formatRupiah(selectedWallet.balance, isMasked)}).`,
+                }
+              : undefined
+          }
+        />
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="contrib-wallet"
-            className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-          >
-            Sumber Dana (Dompet)
-          </label>
-          <select
-            id="contrib-wallet"
-            value={walletId}
-            onChange={(e) => setWalletId(Number(e.target.value))}
-            className="h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-          >
-            {liquidWallets.length === 0 ? (
-              <option value={0}>Belum ada dompet likuid aktif</option>
-            ) : (
-              liquidWallets.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} · Saldo: {formatRupiah(w.balance, isMasked)}
-                </option>
-              ))
-            )}
-          </select>
-        </div>
+        <Selector
+          label="Sumber Dana (Dompet)"
+          value={String(walletId)}
+          onChange={(val) => {
+            if (val) setWalletId(Number(val));
+          }}
+          width="100%"
+          options={
+            liquidWallets.length === 0
+              ? [{ value: "0", label: "Belum ada dompet likuid aktif" }]
+              : liquidWallets.map((w) => ({
+                  value: String(w.id),
+                  label: `${w.name} · Saldo: ${formatRupiah(w.balance, isMasked)}`,
+                }))
+          }
+        />
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="contrib-note"
-            className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-          >
-            Catatan Tambahan (Opsional)
-          </label>
-          <input
-            id="contrib-note"
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Contoh: Sisa gaji minggu ini"
-            className="h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-          />
-        </div>
+        <TextInput
+          label="Catatan Tambahan (Opsional)"
+          value={note}
+          onChange={setNote}
+          placeholder="Contoh: Sisa gaji minggu ini"
+          width="100%"
+        />
       </form>
     </ModalSheet>
   );

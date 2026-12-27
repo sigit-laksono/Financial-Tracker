@@ -1,6 +1,10 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { Selector } from "@astryxdesign/core/Selector";
 import { ccCycleForDate, ccDueDateForCycle, shiftMonth } from "../../../shared/src/dates";
+import { RupiahInput, toIsoDate } from "../components/AstryxInputs";
 import type { DebtDirection, DebtKind } from "../../../shared/src/types";
 import { BankBadge } from "../components/BankBadge";
 import {
@@ -12,7 +16,6 @@ import {
 import { EditDebtModal } from "../components/EditDebtModal";
 import { HelpTooltip } from "../components/HelpTooltip";
 import {
-  AlertIcon,
   CardDebtIcon,
   CheckIcon,
   ClockIcon,
@@ -27,7 +30,6 @@ import { Badge, Button, Card, ModalSheet, ProgressBar, StateView } from "../comp
 import { api, ApiError, type DebtAccountDto, type DebtsDto } from "../lib/api";
 import {
   formatCompactRupiah,
-  formatDigitsInput,
   formatMonthTitle,
   formatRupiah,
   formatShortDate,
@@ -792,7 +794,7 @@ export function DebtsPage({
                         className={`metric-value-compact shrink-0 text-right whitespace-nowrap font-extrabold ${
                           isMasked
                             ? "text-[var(--foreground)]"
-                            : "text-emerald-600 dark:text-emerald-400"
+                            : "text-[var(--color-text-success)]"
                         }`}
                       >
                         {formatRupiah(data.totals.remainingReceivable, isMasked)}
@@ -928,7 +930,7 @@ export function DebtsPage({
                       ccPercent >= 80
                         ? "bg-[var(--destructive)]"
                         : ccPercent >= 50
-                          ? "bg-amber-500"
+                          ? "bg-[var(--color-warning)]"
                           : "bg-[var(--primary)]"
                     }`}
                   />
@@ -948,32 +950,32 @@ export function DebtsPage({
               {/* Cycle Selector & Payment Action Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <label
-                    htmlFor="cc-cycle-select"
-                    className="text-sm font-semibold flex items-center gap-1.5"
-                  >
+                  <span className="text-sm font-semibold flex items-center gap-1.5">
                     Siklus Tagihan
                     <HelpTooltip
                       title="Siklus Tagihan Kartu Kredit"
                       content="Masa pencatatan transaksi dari tanggal tutup buku bulan lalu hingga tutup buku bulan ini. Transaksi baru setelah tutup buku masuk ke tagihan bulan berikutnya (bebas bunga)."
                     />
-                  </label>
-                  <select
-                    id="cc-cycle-select"
-                    value={activeCycle?.cycleKey ?? ""}
-                    onChange={(e) => setSelectedCycle(e.target.value)}
-                    className="min-h-[42px] rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 text-sm font-semibold text-[var(--foreground)]"
-                  >
-                    {visibleCycles.map((c) => (
-                      <option key={c.cycleKey} value={c.cycleKey}>
-                        {formatMonthTitle(c.cycleKey)} (
-                        {c.settled || c.remainingBill === 0
-                          ? "Lunas"
-                          : formatRupiah(c.remainingBill, isMasked)}
-                        )
-                      </option>
-                    ))}
-                  </select>
+                  </span>
+                  <div className="min-w-[220px]">
+                    <Selector
+                      label="Siklus Tagihan Kartu Kredit"
+                      isLabelHidden
+                      value={activeCycle?.cycleKey ?? ""}
+                      onChange={(val) => {
+                        if (val) setSelectedCycle(val);
+                      }}
+                      width="100%"
+                      options={visibleCycles.map((c) => ({
+                        value: c.cycleKey,
+                        label: `${formatMonthTitle(c.cycleKey)} (${
+                          c.settled || c.remainingBill === 0
+                            ? "Lunas"
+                            : formatRupiah(c.remainingBill, isMasked)
+                        })`,
+                      }))}
+                    />
+                  </div>
                 </div>
 
                 {activeCycle && !activeCycle.settled && activeCycle.remainingBill > 0 && (
@@ -1468,8 +1470,8 @@ export function DebtsPage({
 
             {/* Interest Savings Note */}
             {payoffTarget.interestRateBps != null && payoffTarget.interestRateBps > 0 && (
-              <div className="rounded-[12px] bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-3 text-xs text-emerald-800 dark:text-emerald-200 flex items-start gap-2">
-                <LightbulbIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+              <div className="rounded-[12px] bg-[var(--color-success-muted)]/40 border border-[var(--color-border-success)]/40 p-3 text-xs text-[var(--color-on-success-muted)] flex items-start gap-2">
+                <LightbulbIcon className="w-4 h-4 text-[var(--color-text-success)] shrink-0 mt-0.5" />
                 <span>
                   <strong>Info Penghematan:</strong> Pinjaman ini memiliki bunga{" "}
                   {(payoffTarget.interestRateBps / 100).toFixed(1)}% p.a. Pelunasan sisa pokok lebih
@@ -1478,95 +1480,51 @@ export function DebtsPage({
               </div>
             )}
 
-            {/* Wallet Selector with Real Balance Display */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="payoff-wallet"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                {payoffTarget.direction === "receivable"
-                  ? "Pilih Dompet Penerima Dana (Saldo bertambah):"
-                  : "Pilih Dompet Sumber Pembayaran (Saldo berkurang):"}
-              </label>
-              <select
-                id="payoff-wallet"
-                value={payoffWalletId}
-                onChange={(e) => setPayoffWalletId(Number(e.target.value))}
-                className="h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-              >
-                {liquidWallets.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name} - Saldo: {formatRupiah(w.balance, isMasked)}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Selector
+              label={
+                payoffTarget.direction === "receivable"
+                  ? "Pilih Dompet Penerima Dana (Saldo bertambah)"
+                  : "Pilih Dompet Sumber Pembayaran (Saldo berkurang)"
+              }
+              value={String(payoffWalletId)}
+              onChange={(val) => {
+                if (val) setPayoffWalletId(Number(val));
+              }}
+              width="100%"
+              options={liquidWallets.map((w) => ({
+                value: String(w.id),
+                label: `${w.name} - Saldo: ${formatRupiah(w.balance, isMasked)}`,
+              }))}
+            />
 
-            {/* Wallet Overdraft Warning */}
             {payoffTarget.direction !== "receivable" &&
               selectedPayoffWallet &&
               selectedPayoffWallet.balance <
                 (parsePositiveInt(payoffAmountInput) || payoffTarget.remaining) && (
-                <div className="rounded-[14px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2">
-                  <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-                  <div>
-                    <p className="font-bold">Saldo Dompet Tidak Mencukupi!</p>
-                    <p className="mt-0.5">
-                      Saldo {selectedPayoffWallet.name} saat ini{" "}
-                      {formatRupiah(selectedPayoffWallet.balance, isMasked)}, sedangkan pelunasan
-                      sebesar{" "}
-                      {formatRupiah(
-                        parsePositiveInt(payoffAmountInput) || payoffTarget.remaining,
-                        isMasked,
-                      )}
-                      . Pembayaran tidak dapat diproses.
-                    </p>
-                  </div>
-                </div>
+                <Banner
+                  status="error"
+                  title="Saldo Dompet Tidak Mencukupi!"
+                  description={`Saldo ${selectedPayoffWallet.name} saat ini ${formatRupiah(selectedPayoffWallet.balance, isMasked)}, sedangkan pelunasan sebesar ${formatRupiah(parsePositiveInt(payoffAmountInput) || payoffTarget.remaining, isMasked)}. Pembayaran tidak dapat diproses.`}
+                  collapsible={false}
+                />
               )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="payoff-amount"
-                  className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-                >
-                  Nominal Pelunasan (Rp)
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                    Rp
-                  </span>
-                  <input
-                    id="payoff-amount"
-                    inputMode="numeric"
-                    value={payoffAmountInput}
-                    onChange={(e) => setPayoffAmountInput(formatDigitsInput(e.target.value))}
-                    className="tabular-nums font-mono h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] pl-11 pr-3.5 text-sm font-bold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-                  />
-                </div>
-              </div>
+              <RupiahInput
+                label="Nominal Pelunasan (Rp)"
+                value={payoffAmountInput}
+                onChange={setPayoffAmountInput}
+              />
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="payoff-date"
-                  className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-                >
-                  Tanggal Pelunasan
-                </label>
-                <input
-                  id="payoff-date"
-                  type="date"
-                  value={payoffDate}
-                  onChange={(e) => setPayoffDate(e.target.value)}
-                  className="tabular-nums h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-                />
-              </div>
+              <DateInput
+                label="Tanggal Pelunasan"
+                value={toIsoDate(payoffDate)}
+                onChange={(val) => setPayoffDate(val ?? "")}
+                width="100%"
+              />
             </div>
 
-            {payoffError && (
-              <p className="text-xs text-[var(--destructive)] font-semibold">{payoffError}</p>
-            )}
+            {payoffError && <Banner status="error" title={payoffError} collapsible={false} />}
           </div>
         </ModalSheet>
       )}

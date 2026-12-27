@@ -1,10 +1,12 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { api, ApiError, type WalletDto } from "../lib/api";
-import { formatRupiah, formatSignedDigitsInput, jakartaToday, parseSignedInt } from "../lib/format";
+import { formatRupiah, jakartaToday, parseSignedInt } from "../lib/format";
 import { usePrivacyMode } from "../lib/usePrivacyMode";
 import { budgetKeys, goalKeys } from "../lib/queryKeys";
-import { AlertIcon } from "./Icons";
+import { RupiahInput } from "./AstryxInputs";
 import { Button, ModalSheet } from "./UI";
 
 export function ReconcileModal({
@@ -25,7 +27,7 @@ export function ReconcileModal({
 
   useEffect(() => {
     if (!wallet) return;
-    setActualInput(wallet.balance.toLocaleString("id-ID"));
+    setActualInput(String(wallet.balance));
     setNote("");
     setError("");
   }, [wallet]);
@@ -88,76 +90,52 @@ export function ReconcileModal({
           <Button variant="secondary" onClick={onClose}>
             Batal
           </Button>
-          <Button type="submit" form={formId} disabled={mutation.isPending}>
-            {mutation.isPending
-              ? "Menyimpan..."
-              : delta === 0
-                ? "Saldo Sudah Sesuai"
-                : `Sesuaikan (${delta > 0 ? `+${formatRupiah(delta, isMasked)}` : formatRupiah(delta, isMasked)})`}
+          <Button type="submit" form={formId} disabled={mutation.isPending} isLoading={mutation.isPending}>
+            {delta === 0
+              ? "Saldo Sudah Sesuai"
+              : `Sesuaikan (${delta > 0 ? `+${formatRupiah(delta, isMasked)}` : formatRupiah(delta, isMasked)})`}
           </Button>
         </div>
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
-        <div className="rounded-[16px] border border-dashed border-[var(--border)] bg-[var(--surface)] p-3.5 text-sm space-y-2">
-          <div className="flex justify-between items-center gap-2">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
+        <div className="rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] p-3.5 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Saldo di Aplikasi
             </span>
-            <strong className="tabular-nums text-base font-black text-[var(--foreground)]">
+            <strong className="tabular-nums font-mono text-base font-bold text-[var(--color-text-primary)]">
               {formatRupiah(wallet?.balance ?? 0, isMasked)}
             </strong>
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="rec-actual"
-            className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-          >
-            Saldo di M-Banking Sekarang
-          </label>
-          <div className="relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-              Rp
-            </span>
-            <input
-              id="rec-actual"
-              inputMode="text"
-              value={actualInput}
-              onChange={(e) => setActualInput(formatSignedDigitsInput(e.target.value))}
-              className="tabular-nums w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] pl-11 pr-4 py-3 text-xl font-black text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono"
-            />
-          </div>
-        </div>
+        <RupiahInput
+          label="Saldo di M-Banking Sekarang"
+          value={actualInput}
+          onChange={setActualInput}
+          allowNegative
+          size="lg"
+        />
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="rec-note"
-            className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-          >
-            Catatan (Opsional)
-          </label>
-          <input
-            id="rec-note"
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Contoh: Cek mutasi m-banking"
-            className="w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 py-3 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-          />
-        </div>
+        <TextInput
+          label="Catatan (Opsional)"
+          value={note}
+          onChange={setNote}
+          placeholder="Contoh: Cek mutasi m-banking"
+          width="100%"
+        />
 
-        <div className="rounded-[16px] border border-dashed border-[var(--border)] bg-[var(--surface)] p-3.5 text-sm space-y-1">
-          <div className="flex justify-between items-center gap-2">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
+        <div className="space-y-1 rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] p-3.5 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Selisih
             </span>
-            <strong className="tabular-nums text-base font-black text-[var(--foreground)]">
+            <strong className="tabular-nums font-mono text-base font-bold text-[var(--color-text-primary)]">
               {delta > 0 ? `+${formatRupiah(delta, isMasked)}` : formatRupiah(delta, isMasked)}
             </strong>
           </div>
-          <p className="text-xs text-[var(--muted-foreground)]">
+          <p className="text-xs text-[var(--color-text-secondary)]">
             {delta === 0
               ? "Sudah cocok."
               : delta > 0
@@ -166,15 +144,7 @@ export function ReconcileModal({
           </p>
         </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-[14px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
-          >
-            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+        {error && <Banner status="error" title={error} collapsible={false} />}
       </form>
     </ModalSheet>
   );

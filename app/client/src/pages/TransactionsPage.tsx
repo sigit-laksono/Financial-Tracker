@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, ApiError, type DashboardDto, type TransactionDto } from "../lib/api";
 import { CC_STATEMENT_FEE_NOTE } from "../../../shared/src/types";
@@ -416,151 +419,115 @@ export function TransactionsPage({
           </span>
         </button>
 
-        <select
-          aria-label="Pilih minggu"
-          value={resolvedWeekChoice === "all" ? "" : String(resolvedWeekChoice)}
-          onChange={(e) => {
-            const val = e.target.value;
-            onFiltersChange({
-              ...filters,
-              weekChoice: val === "" ? "all" : Number(val),
-            });
-          }}
-          className={`h-11 min-w-0 flex-1 sm:flex-none sm:min-w-[220px] rounded-[12px] border px-3.5 text-xs font-bold sm:text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20 ${
-            resolvedWeekChoice !== "all"
-              ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
-              : "border-[var(--control-border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--surface)]"
-          }`}
-        >
-          <option value="">Pilih Minggu...</option>
-          {weeks.map((w) => {
-            const isRunning = currentRunningWeekIndex === w.index;
-            const count = weekCounts[w.index] ?? 0;
-            return (
-              <option key={w.index} value={String(w.index)}>
-                {w.label} ({count}){isRunning ? " · Berjalan" : ""}
-              </option>
-            );
-          })}
-        </select>
+        <div className="min-w-0 flex-1 sm:flex-none sm:min-w-[230px]">
+          <Selector
+            label="Pilih minggu"
+            isLabelHidden
+            value={resolvedWeekChoice === "all" ? "" : String(resolvedWeekChoice)}
+            onChange={(val) => {
+              onFiltersChange({
+                ...filters,
+                weekChoice: !val ? "all" : Number(val),
+              });
+            }}
+            width="100%"
+            options={[
+              { value: "", label: "Pilih Minggu..." },
+              ...weeks.map((w) => {
+                const isRunning = currentRunningWeekIndex === w.index;
+                const count = weekCounts[w.index] ?? 0;
+                return {
+                  value: String(w.index),
+                  label: `${w.label} (${count})${isRunning ? " · Berjalan" : ""}`,
+                };
+              }),
+            ]}
+          />
+        </div>
       </div>
 
       {/* Filter Controls: Compact 1-Row Sticky on Mobile (< 1024px) & 4-Col Bar on Desktop (>= 1024px) */}
       <div className="sticky top-[65px] lg:top-0 z-20 -mx-1 px-1 py-1 bg-[var(--background)]/90 backdrop-blur-md transition-all">
         {/* Mobile Sticky Bar (< 1024px) */}
-        <div className="flex lg:hidden items-center gap-2 rounded-[16px] border border-[var(--border)] bg-[var(--card)] p-2 shadow-xs max-h-[60px]">
-          <input
-            id="flt-search-mobile"
-            type="search"
-            aria-label="Cari merchant atau catatan"
-            value={filters.search}
-            onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
-            placeholder="Cari merchant/catatan..."
-            className="h-11 min-w-0 flex-1 rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
-          />
+        <div className="flex lg:hidden items-center gap-2 rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-2 shadow-xs max-h-[60px]">
+          <div className="min-w-0 flex-1">
+            <TextInput
+              type="search"
+              label="Cari merchant atau catatan"
+              isLabelHidden
+              value={filters.search}
+              onChange={(val) => onFiltersChange({ ...filters, search: val })}
+              placeholder="Cari merchant/catatan..."
+              hasClear
+              width="100%"
+            />
+          </div>
           <Button
             variant="secondary"
+            size="sm"
             onClick={openFilterSheet}
             aria-label="Buka filter transaksi"
-            className="h-11 shrink-0 rounded-[12px] px-3.5 text-xs font-bold gap-1.5"
+            className="shrink-0 gap-1.5"
           >
             <SettingsIcon className="w-4 h-4" />
             <span>Filter</span>
             {activeModalFilterCount > 0 && (
-              <Badge tone="primary" className="px-1.5 py-0 text-[11px]">
-                {activeModalFilterCount}
-              </Badge>
+              <Badge tone="primary">{activeModalFilterCount}</Badge>
             )}
           </Button>
         </div>
 
         {/* Desktop 4-Column Bar (>= 1024px) */}
-        <div className="hidden lg:grid lg:grid-cols-4 gap-3 rounded-[18px] border border-[var(--border)] bg-[var(--card)] p-4 shadow-xs">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="flt-search"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Cari Merchant / Catatan
-            </label>
-            <input
-              id="flt-search"
-              type="search"
-              value={filters.search}
-              onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
-              placeholder="Ketik nama toko..."
-              className="h-11 w-full rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-            />
-          </div>
+        <div className="hidden lg:grid lg:grid-cols-4 gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-4 shadow-xs">
+          <TextInput
+            type="search"
+            label="Cari Merchant / Catatan"
+            value={filters.search}
+            onChange={(val) => onFiltersChange({ ...filters, search: val })}
+            placeholder="Ketik nama toko..."
+            hasClear
+            width="100%"
+          />
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="flt-wallet"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Dompet
-            </label>
-            <select
-              id="flt-wallet"
-              value={filters.walletFilter}
-              onChange={(e) => onFiltersChange({ ...filters, walletFilter: e.target.value })}
-              className="h-11 w-full rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-            >
-              <option value="all">Semua Dompet</option>
-              {data.wallets.map((w) => (
-                <option key={w.id} value={String(w.id)}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Selector
+            label="Dompet"
+            value={filters.walletFilter}
+            onChange={(val) => onFiltersChange({ ...filters, walletFilter: val ?? "all" })}
+            width="100%"
+            options={[
+              { value: "all", label: "Semua Dompet" },
+              ...data.wallets.map((w) => ({ value: String(w.id), label: w.name })),
+            ]}
+          />
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="flt-type"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Tipe Transaksi
-            </label>
-            <select
-              id="flt-type"
-              value={filters.typeFilter}
-              onChange={(e) => onFiltersChange({ ...filters, typeFilter: e.target.value })}
-              className="h-11 w-full rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-            >
-              <option value="all">Semua Tipe</option>
-              <option value="expense">Pengeluaran</option>
-              <option value="income">Pemasukan</option>
-              <option value="transfer">Transfer</option>
-              <option value="settlement">Pembayaran Tagihan</option>
-              <option value="debt_collection">Penerimaan Piutang</option>
-              <option value="loan_disbursement">Pencairan Pinjaman</option>
-              <option value="debt_disbursement">Pemberian Pinjaman</option>
-              <option value="adjustment">Penyesuaian Saldo</option>
-            </select>
-          </div>
+          <Selector
+            label="Tipe Transaksi"
+            value={filters.typeFilter}
+            onChange={(val) => onFiltersChange({ ...filters, typeFilter: val ?? "all" })}
+            width="100%"
+            options={[
+              { value: "all", label: "Semua Tipe" },
+              { value: "expense", label: "Pengeluaran" },
+              { value: "income", label: "Pemasukan" },
+              { value: "transfer", label: "Transfer" },
+              { value: "settlement", label: "Pembayaran Tagihan" },
+              { value: "debt_collection", label: "Penerimaan Piutang" },
+              { value: "loan_disbursement", label: "Pencairan Pinjaman" },
+              { value: "debt_disbursement", label: "Pemberian Pinjaman" },
+              { value: "adjustment", label: "Penyesuaian Saldo" },
+            ]}
+          />
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="flt-cat"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Kategori
-            </label>
-            <select
-              id="flt-cat"
-              value={filters.categoryFilter}
-              onChange={(e) => onFiltersChange({ ...filters, categoryFilter: e.target.value })}
-              className="h-11 w-full rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-            >
-              <option value="all">Semua Kategori</option>
-              {filterCategoryOptions.map((catName) => (
-                <option key={catName} value={catName}>
-                  {catName}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Selector
+            label="Kategori"
+            value={filters.categoryFilter}
+            onChange={(val) => onFiltersChange({ ...filters, categoryFilter: val ?? "all" })}
+            width="100%"
+            options={[
+              { value: "all", label: "Semua Kategori" },
+              ...filterCategoryOptions.map((catName) => ({ value: catName, label: catName })),
+            ]}
+          />
         </div>
       </div>
 
@@ -604,15 +571,12 @@ export function TransactionsPage({
                 </span>
               </div>
             </div>
-            <label className="inline-flex min-h-[44px] items-center gap-2 text-xs font-semibold text-[var(--foreground)]">
-              <input
-                type="checkbox"
-                checked={filters.hidePayday}
-                onChange={(e) => onFiltersChange({ ...filters, hidePayday: e.target.checked })}
-                className="h-4 w-4 accent-[var(--primary)]"
-              />
-              Sembunyikan Gajian (tgl {data.settings.gajianStartDay})
-            </label>
+            <CheckboxInput
+              label={`Sembunyikan Gajian (tgl ${data.settings.gajianStartDay})`}
+              value={filters.hidePayday}
+              onChange={(checked) => onFiltersChange({ ...filters, hidePayday: checked })}
+              size="sm"
+            />
           </div>
           <div className="h-[220px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -852,12 +816,12 @@ export function TransactionsPage({
                     <thead>
                       <tr className="border-b border-[var(--border)] bg-[var(--surface)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
                         <th className="w-10 px-3 py-3 text-center">
-                          <input
-                            type="checkbox"
-                            aria-label="Pilih semua transaksi yang tampil"
-                            checked={allVisibleSelected}
-                            onChange={toggleSelectAll}
-                            className="h-4 w-4 accent-[var(--primary)]"
+                          <CheckboxInput
+                            label="Pilih semua transaksi yang tampil"
+                            isLabelHidden
+                            value={allVisibleSelected}
+                            onChange={() => toggleSelectAll()}
+                            size="sm"
                           />
                         </th>
                         <th className="px-3 py-3 whitespace-nowrap">Tanggal</th>
@@ -909,12 +873,12 @@ export function TransactionsPage({
                             }`}
                           >
                             <td className="px-3 py-2.5 text-center">
-                              <input
-                                type="checkbox"
-                                aria-label={`Pilih transaksi ${titleText}`}
-                                checked={isChecked}
+                              <CheckboxInput
+                                label={`Pilih transaksi ${titleText}`}
+                                isLabelHidden
+                                value={isChecked}
                                 onChange={() => toggleSelectOne(tx.id)}
-                                className="h-4 w-4 accent-[var(--primary)]"
+                                size="sm"
                               />
                             </td>
                             <td className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-[var(--muted-foreground)] tabular-nums">
@@ -1296,74 +1260,45 @@ export function TransactionsPage({
         }
       >
         <div className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="flt-wallet-sheet"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Dompet
-            </label>
-            <select
-              id="flt-wallet-sheet"
-              value={draftWallet}
-              onChange={(e) => setDraftWallet(e.target.value)}
-              className="h-11 w-full rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
-            >
-              <option value="all">Semua Dompet</option>
-              {data.wallets.map((w) => (
-                <option key={w.id} value={String(w.id)}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Selector
+            label="Dompet"
+            value={draftWallet}
+            onChange={(val) => setDraftWallet(val ?? "all")}
+            width="100%"
+            options={[
+              { value: "all", label: "Semua Dompet" },
+              ...data.wallets.map((w) => ({ value: String(w.id), label: w.name })),
+            ]}
+          />
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="flt-type-sheet"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Tipe Transaksi
-            </label>
-            <select
-              id="flt-type-sheet"
-              value={draftType}
-              onChange={(e) => setDraftType(e.target.value)}
-              className="h-11 w-full rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
-            >
-              <option value="all">Semua Tipe</option>
-              <option value="expense">Pengeluaran</option>
-              <option value="income">Pemasukan</option>
-              <option value="transfer">Transfer</option>
-              <option value="settlement">Pembayaran Tagihan</option>
-              <option value="debt_collection">Penerimaan Piutang</option>
-              <option value="loan_disbursement">Pencairan Pinjaman</option>
-              <option value="debt_disbursement">Pemberian Pinjaman</option>
-              <option value="adjustment">Penyesuaian Saldo</option>
-            </select>
-          </div>
+          <Selector
+            label="Tipe Transaksi"
+            value={draftType}
+            onChange={(val) => setDraftType(val ?? "all")}
+            width="100%"
+            options={[
+              { value: "all", label: "Semua Tipe" },
+              { value: "expense", label: "Pengeluaran" },
+              { value: "income", label: "Pemasukan" },
+              { value: "transfer", label: "Transfer" },
+              { value: "settlement", label: "Pembayaran Tagihan" },
+              { value: "debt_collection", label: "Penerimaan Piutang" },
+              { value: "loan_disbursement", label: "Pencairan Pinjaman" },
+              { value: "debt_disbursement", label: "Pemberian Pinjaman" },
+              { value: "adjustment", label: "Penyesuaian Saldo" },
+            ]}
+          />
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="flt-cat-sheet"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Kategori
-            </label>
-            <select
-              id="flt-cat-sheet"
-              value={draftCategory}
-              onChange={(e) => setDraftCategory(e.target.value)}
-              className="h-11 w-full rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
-            >
-              <option value="all">Semua Kategori</option>
-              {filterCategoryOptions.map((catName) => (
-                <option key={catName} value={catName}>
-                  {catName}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Selector
+            label="Kategori"
+            value={draftCategory}
+            onChange={(val) => setDraftCategory(val ?? "all")}
+            width="100%"
+            options={[
+              { value: "all", label: "Semua Kategori" },
+              ...filterCategoryOptions.map((catName) => ({ value: catName, label: catName })),
+            ]}
+          />
         </div>
       </ModalSheet>
 

@@ -1,7 +1,10 @@
+import { Card } from "@astryxdesign/core/Card";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 import type { TransactionDto } from "../lib/api";
 import { formatRupiah, formatShortDate } from "../lib/format";
 import { usePrivacyMode } from "../lib/usePrivacyMode";
 import { ReceiptIcon } from "./Icons";
+import { Button } from "./UI";
 
 const MAX_ITEMS = 3;
 
@@ -18,111 +21,101 @@ export function RecentTransactionsWidget({
   const recentItems = transactions.slice(0, MAX_ITEMS);
 
   return (
-    <div className="flex h-full flex-col justify-between rounded-[18px] border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-xs transition-all">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-        <div>
-          <h2 className="text-sm font-bold text-[var(--foreground)]">Transaksi Terbaru</h2>
-          <span className="text-[11px] font-medium text-[var(--muted-foreground)]">
-            Aktivitas pengeluaran & pemasukan
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenTransactions}
-          className="inline-flex min-h-[36px] items-center px-2 text-xs font-bold text-[var(--primary)] hover:underline"
-        >
-          Lihat Semua
-        </button>
-      </div>
-
-      {/* Content */}
-      <div className="flex-1 py-3">
-        {recentItems.length === 0 ? (
-          <div className="flex h-full min-h-[140px] flex-col items-center justify-center p-6 text-center">
-            <span
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--muted-foreground)] mb-2"
-              aria-hidden="true"
-            >
-              <ReceiptIcon className="w-6 h-6" />
+    <Card variant="default" padding={4} className="h-full">
+      <div className="flex h-full flex-col justify-between">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3">
+          <div>
+            <h2 className="text-sm font-bold text-[var(--color-text-primary)]">
+              Transaksi Terbaru
+            </h2>
+            <span className="text-[11px] text-[var(--color-text-secondary)]">
+              Aktivitas pengeluaran &amp; pemasukan
             </span>
-            <p className="text-sm font-semibold text-[var(--foreground)]">Belum ada data</p>
-            <p className="mt-1 text-xs text-[var(--muted-foreground)]">
-              Transaksi pada siklus ini akan muncul di sini.
-            </p>
-            {onAddTransaction && (
-              <button
-                type="button"
-                onClick={onAddTransaction}
-                className="mt-3 inline-flex min-h-[36px] items-center rounded-lg bg-[var(--surface)] px-3 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--border)]"
-              >
-                + Catat Transaksi
-              </button>
-            )}
           </div>
-        ) : (
-          <div className="space-y-2.5">
-            {recentItems.map((tx) => {
-              const isInflow =
-                tx.type === "income" ||
-                tx.type === "debt_collection" ||
-                tx.type === "loan_disbursement";
-              const isTransfer = tx.type === "transfer";
+          <Button variant="ghost" size="sm" onClick={onOpenTransactions}>
+            Lihat Semua
+          </Button>
+        </div>
 
-              return (
-                <div
-                  key={tx.id}
-                  className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-2.5 transition-colors hover:border-[var(--control-border)]"
-                >
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <div
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
-                        isMasked
-                          ? "bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)]"
-                          : isInflow
-                            ? "bg-[var(--chart-income)]/15 text-[var(--chart-income)]"
-                            : isTransfer
-                              ? "bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)]"
-                              : "bg-[var(--destructive)]/15 text-[var(--destructive)]"
-                      }`}
-                    >
-                      {isInflow ? "↓" : isTransfer ? "⇄" : "↑"}
+        <div className="flex-1 py-3">
+          {recentItems.length === 0 ? (
+            <EmptyState
+              isCompact
+              icon={<ReceiptIcon className="w-6 h-6" />}
+              title="Belum ada data"
+              description="Transaksi pada siklus ini akan muncul di sini."
+              actions={
+                onAddTransaction ? (
+                  <Button variant="secondary" size="sm" onClick={onAddTransaction}>
+                    + Catat Transaksi
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="space-y-2">
+              {recentItems.map((tx) => {
+                const isInflow =
+                  tx.type === "income" ||
+                  tx.type === "debt_collection" ||
+                  tx.type === "loan_disbursement";
+                const isTransfer = tx.type === "transfer";
+
+                return (
+                  <div
+                    key={tx.id}
+                    className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-2.5"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+                          isMasked
+                            ? "border border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-secondary)]"
+                            : isInflow
+                              ? "bg-[var(--color-success-muted)] text-[var(--color-on-success-muted)]"
+                              : isTransfer
+                                ? "border border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-secondary)]"
+                                : "bg-[var(--color-error-muted)] text-[var(--color-on-error-muted)]"
+                        }`}
+                      >
+                        {isInflow ? "↓" : isTransfer ? "⇄" : "↑"}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold text-[var(--color-text-primary)] sm:text-sm">
+                          {tx.merchant || tx.category}
+                        </p>
+                        <p className="truncate text-[11px] text-[var(--color-text-secondary)]">
+                          {tx.category} · {tx.walletName}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs sm:text-sm font-bold text-[var(--foreground)]">
-                        {tx.merchant || tx.category}
+
+                    <div className="shrink-0 text-right">
+                      <p
+                        className={`tabular-nums font-mono text-xs font-bold ${
+                          isMasked
+                            ? "text-[var(--color-text-secondary)]"
+                            : isInflow
+                              ? "text-[var(--color-text-success)]"
+                              : isTransfer
+                                ? "text-[var(--color-text-primary)]"
+                                : "text-[var(--color-text-error)]"
+                        }`}
+                      >
+                        {isMasked ? "" : isInflow ? "+" : isTransfer ? "" : "−"}
+                        {formatRupiah(tx.amount, isMasked)}
                       </p>
-                      <p className="truncate text-[11px] text-[var(--muted-foreground)]">
-                        {tx.category} · {tx.walletName}
+                      <p className="text-[10px] text-[var(--color-text-secondary)]">
+                        {formatShortDate(tx.transactionDate)}
                       </p>
                     </div>
                   </div>
-
-                  <div className="text-right shrink-0">
-                    <p
-                      className={`tabular-nums font-mono text-xs font-bold ${
-                        isMasked
-                          ? "text-[var(--muted-foreground)]"
-                          : isInflow
-                            ? "text-[var(--chart-income)]"
-                            : isTransfer
-                              ? "text-[var(--foreground)]"
-                              : "text-[var(--destructive)]"
-                      }`}
-                    >
-                      {isMasked ? "" : isInflow ? "+" : isTransfer ? "" : "−"}
-                      {formatRupiah(tx.amount, isMasked)}
-                    </p>
-                    <p className="text-[10px] text-[var(--muted-foreground)]">
-                      {formatShortDate(tx.transactionDate)}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </Card>
   );
 }

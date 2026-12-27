@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import type { CycleTimelineNode } from "../lib/api";
 import { formatCompactRupiah, formatRupiah, formatShortDate } from "../lib/format";
 import { usePrivacyMode } from "../lib/usePrivacyMode";
-import { AlertIcon, CalendarIcon, CheckIcon, ClockIcon, ShieldIcon } from "./Icons";
+import { AlertIcon, CalendarIcon, CheckIcon, ClockIcon } from "./Icons";
 import { Badge, Button, Card } from "./UI";
 
 export function CycleTimeline({
@@ -44,7 +46,6 @@ export function CycleTimeline({
   }, [nodes, filter]);
 
   const cashflowRiskNotice = useMemo(() => {
-    // Only an unpaid card bill is a cash-flow risk; a paid one needs no warning.
     const ccNode = nodes.find((n) => n.category === "cc_payment" && n.status !== "done");
     const gajianNode = nodes.find((n) => n.category === "gajian");
     if (!ccNode || !gajianNode || !ccNode.amount || ccNode.amount <= 0) return null;
@@ -53,12 +54,12 @@ export function CycleTimeline({
     if (ccDate < gajianDate) {
       return {
         type: "warning" as const,
-        text: `Perhatian Arus Kas: Tagihan kartu kredit jatuh tempo (${formatShortDate(ccDate)}) sebelum hari gajian (${formatShortDate(gajianDate)}). Pastikan kas mencukupi sebelum tanggal tersebut.`,
+        text: `Tagihan kartu kredit jatuh tempo (${formatShortDate(ccDate)}) sebelum hari gajian (${formatShortDate(gajianDate)}). Pastikan kas mencukupi sebelum tanggal tersebut.`,
       };
     }
     return {
-      type: "safe" as const,
-      text: `Arus Kas Terkendali: Tagihan kartu kredit jatuh tempo (${formatShortDate(ccDate)}) pada/setelah tanggal gajian (${formatShortDate(gajianDate)}).`,
+      type: "success" as const,
+      text: `Tagihan kartu kredit jatuh tempo (${formatShortDate(ccDate)}) pada/setelah tanggal gajian (${formatShortDate(gajianDate)}).`,
     };
   }, [nodes]);
 
@@ -69,36 +70,31 @@ export function CycleTimeline({
     switch (status) {
       case "done":
         return (
-          <Badge tone="soft" className="inline-flex items-center gap-1">
-            <CheckIcon className="w-3 h-3" />
-            Selesai
+          <Badge tone="soft">
+            <span className="inline-flex items-center gap-1">
+              <CheckIcon className="w-3 h-3" />
+              Selesai
+            </span>
           </Badge>
         );
       case "due_today":
-        return (
-          <Badge tone="highlight" className="inline-flex items-center gap-1.5 font-bold shadow-xs">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-current opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-current" />
-            </span>
-            Hari Ini
-          </Badge>
-        );
+        return <Badge tone="highlight">Hari Ini</Badge>;
       case "overdue":
         return (
-          <Badge
-            tone={category === "gajian" ? "neutral" : "danger"}
-            className="inline-flex items-center gap-1 font-bold"
-          >
-            <AlertIcon className="w-3 h-3" />
-            {category === "gajian" ? "Belum Diterima" : "Terlewat"}
+          <Badge tone={category === "gajian" ? "neutral" : "danger"}>
+            <span className="inline-flex items-center gap-1">
+              <AlertIcon className="w-3 h-3" />
+              {category === "gajian" ? "Belum Diterima" : "Terlewat"}
+            </span>
           </Badge>
         );
       default:
         return (
-          <Badge tone="neutral" className="inline-flex items-center gap-1">
-            <ClockIcon className="w-3 h-3" />
-            Mendatang
+          <Badge tone="neutral">
+            <span className="inline-flex items-center gap-1">
+              <ClockIcon className="w-3 h-3" />
+              Mendatang
+            </span>
           </Badge>
         );
     }
@@ -108,25 +104,24 @@ export function CycleTimeline({
     switch (category) {
       case "cc_cutoff":
       case "cc_statement":
-        return "border-l-4 border-l-[var(--muted-foreground)]";
+        return "border-l-4 border-l-[var(--color-text-secondary)]";
       case "cc_payment":
-        return "border-l-4 border-l-[var(--highlight)]";
+        return "border-l-4 border-l-[var(--color-warning)]";
       case "gajian":
-        return "border-l-4 border-l-[var(--chart-income)]";
+        return "border-l-4 border-l-[var(--color-success)]";
       case "debt_due":
-        return "border-l-4 border-l-[var(--primary)]";
       case "receivable_due":
-        return "border-l-4 border-l-[var(--primary)]";
+        return "border-l-4 border-l-[var(--color-accent)]";
       default:
-        return "border-l-4 border-l-[var(--border)]";
+        return "border-l-4 border-l-[var(--color-border)]";
     }
   };
 
   if (!nodes || nodes.length === 0) {
     return (
       <Card className="space-y-2">
-        <h3 className="text-base font-bold text-[var(--foreground)]">{title}</h3>
-        <p className="text-sm text-[var(--muted-foreground)]">
+        <h3 className="text-base font-bold text-[var(--color-text-primary)]">{title}</h3>
+        <p className="text-sm text-[var(--color-text-secondary)]">
           Belum ada jadwal jatuh tempo atau siklus tagihan pada periode ini.
         </p>
       </Card>
@@ -136,76 +131,49 @@ export function CycleTimeline({
   return (
     <Card className="space-y-4">
       {cashflowRiskNotice && (
-        <div
-          className={`flex items-start gap-2.5 rounded-[12px] border p-3 text-xs leading-relaxed ${
-            cashflowRiskNotice.type === "warning"
-              ? "border-[var(--control-border)] bg-[var(--surface)] text-[var(--highlight-text)]"
-              : "border-[var(--border)] bg-[var(--surface)] text-[var(--soft-foreground)]"
-          }`}
-        >
-          <span className="shrink-0 mt-0.5" aria-hidden="true">
-            {cashflowRiskNotice.type === "warning" ? (
-              <AlertIcon className="w-4 h-4 text-[var(--highlight-text)]" />
-            ) : (
-              <ShieldIcon className="w-4 h-4 text-[var(--chart-income)]" />
-            )}
-          </span>
-          <span className="font-medium">{cashflowRiskNotice.text}</span>
-        </div>
+        <Banner
+          status={cashflowRiskNotice.type}
+          title={
+            cashflowRiskNotice.type === "warning" ? "Perhatian Arus Kas" : "Arus Kas Terkendali"
+          }
+          description={cashflowRiskNotice.text}
+          collapsible={false}
+        />
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <CalendarIcon className="w-5 h-5 text-[var(--primary)]" />
-            <h2 className="text-base font-bold text-[var(--foreground)]">{title}</h2>
+            <CalendarIcon className="w-5 h-5 text-[var(--color-text-primary)]" />
+            <h2 className="text-base font-bold text-[var(--color-text-primary)]">{title}</h2>
           </div>
-          {subtitle && <p className="text-xs text-[var(--muted-foreground)] mt-0.5">{subtitle}</p>}
+          {subtitle && (
+            <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">{subtitle}</p>
+          )}
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <button
-            type="button"
-            onClick={() => setFilter("all")}
-            className={`min-h-[44px] rounded-[10px] px-3 py-1 font-medium transition-colors ${
-              filter === "all"
-                ? "bg-[var(--hero)] text-[var(--hero-foreground)] font-bold"
-                : "border border-[var(--control-border)] hover:bg-[var(--surface)] text-[var(--muted-foreground)]"
-            }`}
-          >
-            Semua ({counts.total})
-          </button>
+        <SegmentedControl
+          label="Filter status timeline"
+          size="sm"
+          value={filter}
+          onChange={(val) => setFilter(val as "all" | "attention" | "upcoming")}
+        >
+          <SegmentedControlItem value="all" label={`Semua (${counts.total})`} />
           {(counts.today > 0 || counts.overdue > 0) && (
-            <button
-              type="button"
-              onClick={() => setFilter("attention")}
-              className={`min-h-[44px] rounded-[10px] px-3 py-1 font-medium transition-colors ${
-                filter === "attention"
-                  ? "bg-[var(--highlight)] text-[var(--highlight-foreground)] font-bold"
-                  : "border border-[var(--highlight)] text-[var(--highlight-text)] hover:bg-[var(--surface)]"
-              }`}
-            >
-              Perlu Bayar ({counts.today + counts.overdue})
-            </button>
+            <SegmentedControlItem
+              value="attention"
+              label={`Perlu Bayar (${counts.today + counts.overdue})`}
+            />
           )}
-          <button
-            type="button"
-            onClick={() => setFilter("upcoming")}
-            className={`min-h-[44px] rounded-[10px] px-3 py-1 font-medium transition-colors ${
-              filter === "upcoming"
-                ? "bg-[var(--hero)] text-[var(--hero-foreground)] font-bold"
-                : "border border-[var(--control-border)] hover:bg-[var(--surface)] text-[var(--muted-foreground)]"
-            }`}
-          >
-            Mendatang ({counts.upcoming + counts.today})
-          </button>
-        </div>
+          <SegmentedControlItem
+            value="upcoming"
+            label={`Mendatang (${counts.upcoming + counts.today})`}
+          />
+        </SegmentedControl>
       </div>
 
-      {/* Horizontal Strip for Desktop */}
-      <div className="hidden lg:block overflow-x-auto pb-2">
-        <div className="flex items-stretch gap-3 min-w-full">
+      <div className="hidden overflow-x-auto pb-2 lg:block">
+        <div className="flex min-w-full items-stretch gap-3">
           {filteredNodes.map((node) => {
             const isToday = node.status === "due_today";
             const isOverdue = node.status === "overdue";
@@ -214,35 +182,35 @@ export function CycleTimeline({
             return (
               <div
                 key={node.id}
-                className={`relative flex min-w-[210px] max-w-[240px] flex-col justify-between rounded-[14px] border p-3.5 transition-all ${getCategoryColor(
+                className={`relative flex min-w-[210px] max-w-[240px] flex-col justify-between rounded-[12px] border p-3.5 ${getCategoryColor(
                   node.category,
                 )} ${
                   isToday
-                    ? "border-[var(--highlight)] bg-[var(--surface)] shadow-sm"
+                    ? "border-[var(--color-border-warning)] bg-[var(--color-background-muted)]"
                     : isOverdue
-                      ? "border-[var(--destructive)] bg-[var(--surface)]"
-                      : "border-[var(--border)] bg-[var(--card)]"
+                      ? "border-[var(--color-border-error)] bg-[var(--color-background-muted)]"
+                      : "border-[var(--color-border)] bg-[var(--color-background-card)]"
                 }`}
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="tabular-nums font-mono text-xs font-bold text-[var(--muted-foreground)]">
+                    <span className="tabular-nums font-mono text-xs font-bold text-[var(--color-text-secondary)]">
                       Tgl {dayNumber} ({formatShortDate(node.date)})
                     </span>
                     {getStatusBadge(node.status, node.category)}
                   </div>
-                  <h3 className="text-sm font-bold leading-tight text-[var(--foreground)] line-clamp-2">
+                  <h3 className="line-clamp-2 text-sm font-bold leading-tight text-[var(--color-text-primary)]">
                     {node.title}
                   </h3>
                   {node.badge && (
-                    <span className="inline-block rounded-md bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--muted-foreground)]">
+                    <span className="inline-block rounded-md bg-[var(--color-background-muted)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--color-text-secondary)]">
                       {node.badge}
                     </span>
                   )}
                 </div>
 
-                <div className="mt-3 pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2">
-                  <span className="tabular-nums font-mono text-sm font-extrabold text-[var(--foreground)]">
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--color-border)] pt-2">
+                  <span className="tabular-nums font-mono text-sm font-bold text-[var(--color-text-primary)]">
                     {node.amount !== null ? formatRupiah(node.amount, isMasked) : "-"}
                   </span>
                   {node.installmentId &&
@@ -252,8 +220,8 @@ export function CycleTimeline({
                     onPayInstallment && (
                       <Button
                         variant="secondary"
+                        size="sm"
                         onClick={() => onPayInstallment(node.installmentId!)}
-                        className="min-h-[44px] px-3 py-1 text-xs"
                       >
                         Bayar
                       </Button>
@@ -265,8 +233,7 @@ export function CycleTimeline({
         </div>
       </div>
 
-      {/* Vertical Stepper List for Mobile & Tablet */}
-      <div className="lg:hidden divide-y divide-[var(--border)] rounded-[12px] border border-[var(--border)]">
+      <div className="divide-y divide-[var(--color-border)] rounded-[12px] border border-[var(--color-border)] lg:hidden">
         {filteredNodes.map((node) => {
           const isToday = node.status === "due_today";
           const isOverdue = node.status === "overdue";
@@ -275,44 +242,44 @@ export function CycleTimeline({
           return (
             <div
               key={node.id}
-              className={`flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors ${getCategoryColor(
+              className={`flex flex-wrap items-center justify-between gap-3 p-3.5 ${getCategoryColor(
                 node.category,
               )} ${
-                isToday
-                  ? "bg-[var(--surface)]"
-                  : isOverdue
-                    ? "bg-[var(--surface)]"
-                    : "bg-[var(--card)]"
+                isToday || isOverdue
+                  ? "bg-[var(--color-background-muted)]"
+                  : "bg-[var(--color-background-card)]"
               }`}
             >
-              <div className="min-w-0 flex items-start gap-3">
+              <div className="flex min-w-0 items-start gap-3">
                 <div
                   className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[10px] border tabular-nums ${
                     isToday
-                      ? "border-[var(--highlight)] bg-[var(--highlight)] text-[var(--highlight-foreground)] font-extrabold"
+                      ? "border-[var(--color-warning)] bg-[var(--color-warning)] font-bold text-[var(--color-on-warning)]"
                       : isOverdue
-                        ? "border-[var(--destructive)] bg-[var(--destructive)] text-[var(--destructive-foreground)] font-bold"
-                        : "border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] font-bold"
+                        ? "border-[var(--color-error)] bg-[var(--color-error)] font-bold text-[var(--color-on-error)]"
+                        : "border-[var(--color-border)] bg-[var(--color-background-muted)] font-bold text-[var(--color-text-primary)]"
                   }`}
                 >
                   <span className="text-[10px] uppercase tracking-wider opacity-80">TGL</span>
-                  <span className="text-base font-extrabold leading-none">{dayNumber}</span>
+                  <span className="text-base font-bold leading-none">{dayNumber}</span>
                 </div>
 
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-sm font-bold text-[var(--foreground)]">{node.title}</span>
+                    <span className="text-sm font-bold text-[var(--color-text-primary)]">
+                      {node.title}
+                    </span>
                     {getStatusBadge(node.status, node.category)}
                   </div>
-                  <p className="tabular-nums text-xs text-[var(--muted-foreground)]">
+                  <p className="tabular-nums text-xs text-[var(--color-text-secondary)]">
                     {formatShortDate(node.date)} {node.badge ? `· ${node.badge}` : ""}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 ml-auto">
+              <div className="ml-auto flex items-center gap-2">
                 {node.amount !== null && (
-                  <span className="tabular-nums font-mono text-sm font-bold text-[var(--foreground)]">
+                  <span className="tabular-nums font-mono text-sm font-bold text-[var(--color-text-primary)]">
                     {formatCompactRupiah(node.amount, isMasked)}
                   </span>
                 )}
@@ -323,8 +290,8 @@ export function CycleTimeline({
                   onPayInstallment && (
                     <Button
                       variant="secondary"
+                      size="sm"
                       onClick={() => onPayInstallment(node.installmentId!)}
-                      className="min-h-[44px] px-3.5 text-xs"
                     >
                       Bayar
                     </Button>

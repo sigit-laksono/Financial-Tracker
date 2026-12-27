@@ -1,10 +1,14 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { RupiahInput } from "../components/AstryxInputs";
 import { api, ApiError, type WalletDto } from "../lib/api";
 import {
   MAX_IDR_AMOUNT,
   formatCompactRupiah,
-  formatDigitsInput,
   formatRupiah,
   parsePositiveInt,
 } from "../lib/format";
@@ -108,7 +112,10 @@ function CreditCardRecurringFeesModal({
     >
       <div className="space-y-4">
         {isLoading ? (
-          <p className="text-xs text-[var(--muted-foreground)]">Memuat daftar biaya rutin...</p>
+          <div className="space-y-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4">
+            <Skeleton width="60%" height={16} radius={2} index={0} />
+            <Skeleton width="90%" height={14} radius={2} index={1} />
+          </div>
         ) : fees.length === 0 ? (
           <div className="rounded-[12px] border border-dashed border-[var(--border)] bg-[var(--surface)] p-4 text-center text-xs text-[var(--muted-foreground)]">
             Belum ada biaya rutin terdaftar (mis. Biaya Meterai, Iuran Tahunan).
@@ -132,23 +139,22 @@ function CreditCardRecurringFeesModal({
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     disabled={toggleMutation.isPending}
                     onClick={() => toggleMutation.mutate({ feeId: f.id, isActive: !f.isActive })}
-                    className="min-h-[44px] rounded-[10px] border border-[var(--control-border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--card)] transition-colors"
                   >
                     {f.isActive ? "Nonaktifkan" : "Aktifkan"}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Hapus biaya ${f.name}`}
-                    disabled={deleteMutation.isPending}
+                  </Button>
+                  <IconButton
+                    label={`Hapus biaya ${f.name}`}
+                    variant="ghost"
+                    size="sm"
+                    isDisabled={deleteMutation.isPending}
+                    icon={<TrashIcon className="w-4 h-4 text-[var(--color-text-error)]" />}
                     onClick={() => deleteMutation.mutate(f.id)}
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--border)] text-[var(--destructive)] hover:bg-[var(--surface)] transition-colors"
-                  >
-                    <TrashIcon className="w-4 h-4" />
-                  </button>
+                  />
                 </div>
               </div>
             ))}
@@ -181,32 +187,29 @@ function CreditCardRecurringFeesModal({
             Tambah Biaya Rutin Baru
           </p>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <input
-              type="text"
+            <TextInput
+              label="Nama biaya"
+              isLabelHidden
               value={feeName}
-              onChange={(e) => {
-                setFeeName(e.target.value);
+              onChange={(val) => {
+                setFeeName(val);
                 setFormError("");
               }}
               placeholder="Contoh: Biaya Meterai"
-              className="min-h-[44px] w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 text-sm text-[var(--foreground)]"
+              width="100%"
             />
-            <input
-              inputMode="numeric"
+            <RupiahInput
+              label="Nominal biaya"
+              isLabelHidden
               value={feeAmount}
-              onChange={(e) => {
-                setFeeAmount(formatDigitsInput(e.target.value));
+              onChange={(val) => {
+                setFeeAmount(val);
                 setFormError("");
               }}
               placeholder="Nominal (Rp)"
-              className="tabular-nums font-mono min-h-[44px] w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 text-sm text-[var(--foreground)]"
             />
           </div>
-          {formError && (
-            <p role="alert" className="text-xs text-[var(--destructive)]">
-              {formError}
-            </p>
-          )}
+          {formError && <Banner status="error" title={formError} collapsible={false} />}
           <div className="flex justify-end">
             <Button
               type="submit"

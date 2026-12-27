@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import {
   ccCycleForDate,
   ccDueDateForCycle,
@@ -8,30 +10,22 @@ import {
 } from "../../../shared/src/dates";
 import { formatMonthTitle, formatShortDate, jakartaToday } from "../lib/format";
 
-/**
- * Picks which credit-card statement a card installment first lands on. The value stored is a
- * posting date inside that cycle (how the bank books "INSTALLMENT x/12"); the due date is only
- * shown, derived from the card's cut-off and payment day.
- */
 export function CcFirstBillPicker({
-  id,
+  id: _id,
   label,
   value,
   onChange,
   cutoffDay,
   paymentDay,
-  labelClass,
-  selectClass,
 }: {
   id: string;
   label: string;
-  /** Posting date (YYYY-MM-DD) of the first installment, or "" when invalid. */
   value: string;
   onChange: (postingDate: string) => void;
   cutoffDay: number;
   paymentDay: number;
-  labelClass: string;
-  selectClass: string;
+  labelClass?: string;
+  selectClass?: string;
 }) {
   const initialCycle = isValidIsoDate(value)
     ? ccCycleForDate(value, cutoffDay)
@@ -60,56 +54,49 @@ export function CcFirstBillPicker({
   };
 
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className={labelClass}>
-        {label}
-      </label>
-      <select
-        id={id}
+    <div className="space-y-2.5">
+      <Selector
+        label={label}
         value={cycleKey}
-        onChange={(e) => {
-          setCycleKey(e.target.value);
-          emit(e.target.value, postingDayInput);
+        onChange={(next) => {
+          if (!next) return;
+          setCycleKey(next);
+          emit(next, postingDayInput);
         }}
-        className={selectClass}
-      >
-        {cycleOptions.map((key) => (
-          <option key={key} value={key}>
-            {formatMonthTitle(key)} · jatuh tempo{" "}
-            {formatShortDate(ccDueDateForCycle(key, cutoffDay, paymentDay))}
-          </option>
-        ))}
-      </select>
+        options={cycleOptions.map((key) => ({
+          value: key,
+          label: `${formatMonthTitle(key)} · jatuh tempo ${formatShortDate(ccDueDateForCycle(key, cutoffDay, paymentDay))}`,
+        }))}
+        width="100%"
+      />
 
-      <div className="flex items-center gap-2">
-        <label htmlFor={`${id}-day`} className="shrink-0 text-xs text-[var(--muted-foreground)]">
-          Tanggal posting di invoice (opsional)
-        </label>
-        <input
-          id={`${id}-day`}
-          type="text"
-          inputMode="numeric"
-          maxLength={2}
-          value={postingDayInput}
-          onChange={(e) => {
-            const digits = e.target.value.replace(/\D/g, "").slice(0, 2);
-            const clamped = digits && Number(digits) > 31 ? "31" : digits;
-            setPostingDayInput(clamped);
-            emit(cycleKey, clamped);
-          }}
-          placeholder="29"
-          className="tabular-nums h-10 w-16 rounded-[12px] border border-[var(--control-border)] bg-[var(--card)] px-2 text-center text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
-        />
+      <div className="flex items-end gap-2">
+        <div className="w-full max-w-[260px]">
+          <TextInput
+            label="Tanggal posting di invoice (opsional)"
+            value={postingDayInput}
+            inputMode="numeric"
+            placeholder="29"
+            size="sm"
+            width="100%"
+            onChange={(val) => {
+              const digits = val.replace(/\D/g, "").slice(0, 2);
+              const clamped = digits && Number(digits) > 31 ? "31" : digits;
+              setPostingDayInput(clamped);
+              emit(cycleKey, clamped);
+            }}
+          />
+        </div>
       </div>
 
       {postingDate ? (
-        <p className="text-[11px] text-[var(--muted-foreground)]">
+        <p className="text-[11px] text-[var(--color-text-secondary)]">
           Cicilan diposting {formatShortDate(postingDate)}, masuk tagihan{" "}
           {formatMonthTitle(cycleKey)}, dibayar{" "}
           {formatShortDate(ccDueDateForCycle(cycleKey, cutoffDay, paymentDay))}.
         </p>
       ) : (
-        <p role="alert" className="text-[11px] font-semibold text-[var(--destructive)]">
+        <p role="alert" className="text-[11px] font-semibold text-[var(--color-text-error)]">
           Tanggal {postingDayInput} tidak ada di siklus tagihan {formatMonthTitle(cycleKey)}.
         </p>
       )}

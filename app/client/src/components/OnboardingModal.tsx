@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { RupiahInput } from "./AstryxInputs";
 import type { WalletProvider } from "../../../shared/src/types";
 import { api, ApiError, type SettingsDto, type WalletDto } from "../lib/api";
 import {
-  formatDigitsInput,
   jakartaToday,
   parsePositiveInt,
 } from "../lib/format";
@@ -164,7 +167,7 @@ export function OnboardingModal({
         const isCash = selectedProvider === "cash";
         const isEwallet =
           selectedProvider === "gopay" || selectedProvider === "ovo" || selectedProvider === "dana";
-        const walletColor = PROVIDER_COLORS[selectedProvider] || "#00797a";
+        const walletColor = PROVIDER_COLORS[selectedProvider] || "#1b1b1b";
         const res = await api.createWallet({
           name: walletName.trim() || "Rekening Utama",
           type: isCash ? "cash" : isEwallet ? "ewallet" : "bank",
@@ -351,23 +354,20 @@ export function OnboardingModal({
             </div>
 
             <div className="space-y-1.5">
-              <label
-                htmlFor="ob-gajian-day"
-                className="block text-sm font-semibold text-[var(--foreground)]"
-              >
-                Tanggal Anda Menerima Gaji Bulanan (1–28)
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  id="ob-gajian-day"
-                  type="number"
-                  min={1}
-                  max={28}
-                  value={gajianDay}
-                  onChange={(e) => setGajianDay(Number(e.target.value))}
-                  className="tabular-nums min-h-[44px] w-24 rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 text-center text-lg font-bold text-[var(--foreground)]"
-                />
-                <span className="text-xs text-[var(--muted-foreground)]">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="w-36">
+                  <NumberInput
+                    label="Tanggal Gaji (1–28)"
+                    value={gajianDay}
+                    onChange={(val) => setGajianDay(Math.max(1, Math.min(28, Math.round(val || 1))))}
+                    min={1}
+                    max={28}
+                    isIntegerOnly
+                    hasNumberSteppers
+                    width="100%"
+                  />
+                </div>
+                <span className="pt-5 text-xs text-[var(--muted-foreground)]">
                   {gajianDay === 1
                     ? "Siklus Bulanan (Tgl 1 – Akhir Bulan)"
                     : `Siklus Gajian (Tgl ${gajianDay} – Tgl ${gajianDay - 1} bln depan)`}
@@ -454,22 +454,13 @@ export function OnboardingModal({
                     })}
                   </div>
 
-                  <div className="space-y-1.5 pt-1">
-                    <label
-                      htmlFor="ob-wallet-name"
-                      className="block text-xs font-semibold text-[var(--muted-foreground)]"
-                    >
-                      Label Nama Rekening
-                    </label>
-                    <input
-                      id="ob-wallet-name"
-                      type="text"
-                      value={walletName}
-                      onChange={(e) => setWalletName(e.target.value)}
-                      placeholder="Contoh: BCA Payroll"
-                      className="min-h-[44px] w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]"
-                    />
-                  </div>
+                  <TextInput
+                    label="Label Nama Rekening"
+                    value={walletName}
+                    onChange={setWalletName}
+                    placeholder="Contoh: BCA Payroll"
+                    width="100%"
+                  />
                 </div>
               )}
             </div>
@@ -482,38 +473,27 @@ export function OnboardingModal({
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
                 <BankBadge provider={activePrimaryProvider} size="sm" />
-                <label
-                  htmlFor="ob-initial-balance"
-                  className="block text-sm font-bold text-[var(--foreground)]"
-                >
+                <span className="text-sm font-bold text-[var(--foreground)]">
                   Saldo Saat Ini di {activePrimaryWalletName} (Rp)
-                </label>
+                </span>
               </div>
-              <input
-                id="ob-initial-balance"
-                inputMode="numeric"
+              <RupiahInput
+                label={`Saldo saat ini di ${activePrimaryWalletName}`}
+                isLabelHidden
+                description="Masukkan saldo riil di rekening/m-banking Anda saat ini agar uang aman belanja langsung akurat."
                 value={initialBalanceInput}
-                onChange={(e) => setInitialBalanceInput(formatDigitsInput(e.target.value))}
+                onChange={setInitialBalanceInput}
                 placeholder="0"
-                className="tabular-nums min-h-[48px] w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3.5 text-xl font-extrabold text-[var(--foreground)]"
+                size="lg"
               />
-              <p className="text-xs text-[var(--muted-foreground)]">
-                Masukkan saldo riil di rekening/m-banking Anda saat ini agar uang aman belanja langsung akurat.
-              </p>
             </div>
 
-            <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-3.5 space-y-3">
-              <label className="flex items-center gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={hasCc}
-                  onChange={(e) => setHasCc(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[var(--primary)]"
-                />
-                <span className="text-xs font-bold text-[var(--foreground)]">
-                  Saya memiliki Kartu Kredit (Opsional)
-                </span>
-              </label>
+            <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5 space-y-3">
+              <CheckboxInput
+                label="Saya memiliki Kartu Kredit (Opsional)"
+                value={hasCc}
+                onChange={setHasCc}
+              />
 
               {hasCc && (
                 <div className="space-y-3 pt-2 border-t border-[var(--border)] animate-in fade-in duration-200">
@@ -546,67 +526,40 @@ export function OnboardingModal({
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="ob-cc-name"
-                      className="block text-xs font-semibold text-[var(--muted-foreground)]"
-                    >
-                      Nama / Label Kartu Kredit
-                    </label>
-                    <input
-                      id="ob-cc-name"
-                      type="text"
-                      value={ccName}
-                      onChange={(e) => setCcName(e.target.value)}
-                      className="min-h-[44px] w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 text-sm text-[var(--foreground)]"
-                    />
-                  </div>
+                  <TextInput
+                    label="Nama / Label Kartu Kredit"
+                    value={ccName}
+                    onChange={setCcName}
+                    width="100%"
+                  />
 
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="ob-cc-limit"
-                      className="block text-xs font-semibold text-[var(--muted-foreground)]"
-                    >
-                      Limit Kartu Kredit (Rp)
-                    </label>
-                    <input
-                      id="ob-cc-limit"
-                      inputMode="numeric"
-                      value={ccLimitInput}
-                      onChange={(e) => setCcLimitInput(formatDigitsInput(e.target.value))}
-                      className="tabular-nums min-h-[44px] w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 text-sm font-bold text-[var(--foreground)]"
-                    />
-                  </div>
+                  <RupiahInput
+                    label="Limit Kartu Kredit (Rp)"
+                    value={ccLimitInput}
+                    onChange={setCcLimitInput}
+                  />
 
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <label htmlFor="ob-cc-cutoff" className="block text-xs font-semibold text-[var(--muted-foreground)]">
-                        Tgl Cetak Tagihan (Cutoff, 1–28)
-                      </label>
-                      <input
-                        id="ob-cc-cutoff"
-                        type="number"
-                        min={1}
-                        max={28}
-                        value={ccCutoffDay}
-                        onChange={(e) => setCcCutoffDay(Number(e.target.value))}
-                        className="min-h-[40px] w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 text-sm text-center font-bold"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label htmlFor="ob-cc-payment" className="block text-xs font-semibold text-[var(--muted-foreground)]">
-                        Tgl Jatuh Tempo Bayar (1–28)
-                      </label>
-                      <input
-                        id="ob-cc-payment"
-                        type="number"
-                        min={1}
-                        max={28}
-                        value={ccPaymentDay}
-                        onChange={(e) => setCcPaymentDay(Number(e.target.value))}
-                        className="min-h-[40px] w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 text-sm text-center font-bold"
-                      />
-                    </div>
+                    <NumberInput
+                      label="Tgl Cetak Tagihan (1–28)"
+                      value={ccCutoffDay}
+                      onChange={(val) => setCcCutoffDay(Math.max(1, Math.min(28, Math.round(val || 1))))}
+                      min={1}
+                      max={28}
+                      isIntegerOnly
+                      hasNumberSteppers
+                      width="100%"
+                    />
+                    <NumberInput
+                      label="Tgl Jatuh Tempo (1–28)"
+                      value={ccPaymentDay}
+                      onChange={(val) => setCcPaymentDay(Math.max(1, Math.min(28, Math.round(val || 1))))}
+                      min={1}
+                      max={28}
+                      isIntegerOnly
+                      hasNumberSteppers
+                      width="100%"
+                    />
                   </div>
                 </div>
               )}
@@ -617,30 +570,14 @@ export function OnboardingModal({
         {/* STEP 3: Estimasi Gaji & Penghasilan Bulanan */}
         {step === 3 && (
           <div className="space-y-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="ob-income-estimate"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                Perkiraan Penghasilan / Gaji Bulanan (Rp)
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-[var(--muted-foreground)]">
-                  Rp
-                </span>
-                <input
-                  id="ob-income-estimate"
-                  inputMode="numeric"
-                  value={incomeEstimateInput}
-                  onChange={(e) => setIncomeEstimateInput(formatDigitsInput(e.target.value))}
-                  placeholder="Contoh: 8.000.000"
-                  className="w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] pl-11 pr-4 py-3 text-lg font-bold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] font-mono tabular-nums focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20"
-                />
-              </div>
-              <p className="text-xs text-[var(--muted-foreground)]">
-                Estimasi gaji bersih ini akan digunakan sebagai dasar perhitungan anggaran per siklus dan acuan arus kas harian Anda.
-              </p>
-            </div>
+            <RupiahInput
+              label="Perkiraan Penghasilan / Gaji Bulanan (Rp)"
+              description="Estimasi gaji bersih ini akan digunakan sebagai dasar perhitungan anggaran per siklus dan acuan arus kas harian Anda."
+              value={incomeEstimateInput}
+              onChange={setIncomeEstimateInput}
+              placeholder="Contoh: 8.000.000"
+              size="lg"
+            />
 
             <div className="rounded-[14px] border border-dashed border-[var(--border)] bg-[var(--surface)] p-4 text-xs text-[var(--muted-foreground)] leading-relaxed space-y-1">
               <p className="font-bold text-[var(--foreground)]">Anggaran Kategori Kustom</p>

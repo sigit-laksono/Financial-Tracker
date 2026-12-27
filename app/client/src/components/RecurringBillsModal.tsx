@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { api, ApiError, type CategoryDto, type RecurringRuleDto, type WalletDto } from "../lib/api";
-import { MAX_IDR_AMOUNT, formatDigitsInput, formatRupiah, parsePositiveInt } from "../lib/format";
+import { MAX_IDR_AMOUNT, formatRupiah, parsePositiveInt } from "../lib/format";
 import { usePrivacyMode } from "../lib/usePrivacyMode";
+import { RupiahInput } from "./AstryxInputs";
 import { EditIcon, TrashIcon } from "./Icons";
 import { Badge, Button, ModalSheet } from "./UI";
 
@@ -42,7 +49,7 @@ export function RecurringBillsModal({
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState(defaultCategory);
   const [walletId, setWalletId] = useState<number>(defaultWalletId);
-  const [dueDay, setDueDay] = useState<string>("10");
+  const [dueDay, setDueDay] = useState<number>(10);
   const [formError, setFormError] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
 
@@ -53,7 +60,7 @@ export function RecurringBillsModal({
     setAmount("");
     setCategory(defaultCategory);
     setWalletId(defaultWalletId);
-    setDueDay("10");
+    setDueDay(10);
     setFormError("");
   }, [open, defaultCategory, defaultWalletId]);
 
@@ -74,7 +81,7 @@ export function RecurringBillsModal({
     setAmount("");
     setCategory(defaultCategory);
     setWalletId(defaultWalletId);
-    setDueDay("10");
+    setDueDay(10);
     setFormError("");
   };
 
@@ -82,24 +89,13 @@ export function RecurringBillsModal({
     mutationFn: async () => {
       const trimmedMerchant = merchant.trim();
       const parsedAmount = parsePositiveInt(amount);
-      const parsedDueDay = Number(dueDay);
 
-      if (!trimmedMerchant) {
-        throw new Error("Nama tagihan atau layanan wajib diisi.");
-      }
-      if (parsedAmount <= 0) {
-        throw new Error("Nominal bulanan harus lebih dari Rp0.");
-      }
-      if (parsedAmount > MAX_IDR_AMOUNT) {
-        throw new Error("Nominal bulanan maksimal Rp 2.147.483.647.");
-      }
-      if (!category) {
-        throw new Error("Pilih kategori pengeluaran terlebih dahulu.");
-      }
-      if (!walletId) {
-        throw new Error("Pilih dompet pembayar terlebih dahulu.");
-      }
-      if (!Number.isInteger(parsedDueDay) || parsedDueDay < 1 || parsedDueDay > 28) {
+      if (!trimmedMerchant) throw new Error("Nama tagihan atau layanan wajib diisi.");
+      if (parsedAmount <= 0) throw new Error("Nominal bulanan harus lebih dari Rp0.");
+      if (parsedAmount > MAX_IDR_AMOUNT) throw new Error("Nominal bulanan maksimal Rp 2.147.483.647.");
+      if (!category) throw new Error("Pilih kategori pengeluaran terlebih dahulu.");
+      if (!walletId) throw new Error("Pilih dompet pembayar terlebih dahulu.");
+      if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 28) {
         throw new Error("Tanggal jatuh tempo harus antara 1 sampai 28.");
       }
 
@@ -109,7 +105,7 @@ export function RecurringBillsModal({
           amount: parsedAmount,
           category,
           walletId,
-          dueDay: parsedDueDay,
+          dueDay,
         });
       }
 
@@ -118,7 +114,7 @@ export function RecurringBillsModal({
         amount: parsedAmount,
         category,
         walletId,
-        dueDay: parsedDueDay,
+        dueDay,
         isActive: true,
       });
     },
@@ -156,9 +152,7 @@ export function RecurringBillsModal({
     mutationFn: (id: number) => api.deleteRecurringRule(id),
     onSuccess: async (_res, deletedId) => {
       await invalidateRecurring();
-      if (editingId === deletedId) {
-        resetForm();
-      }
+      if (editingId === deletedId) resetForm();
       onToast?.("Tagihan rutin dihapus");
     },
     onError: (err) => {
@@ -169,10 +163,10 @@ export function RecurringBillsModal({
   const startEdit = (rule: RecurringRuleDto) => {
     setEditingId(rule.id);
     setMerchant(rule.merchant);
-    setAmount(rule.amount.toLocaleString("id-ID"));
+    setAmount(String(rule.amount));
     setCategory(rule.category);
     setWalletId(rule.walletId);
-    setDueDay(String(rule.dueDay));
+    setDueDay(rule.dueDay);
     setFormError("");
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
@@ -198,9 +192,7 @@ export function RecurringBillsModal({
   }, [category, expenseCategories]);
 
   const walletOptions = useMemo(() => {
-    if (!walletId || activeWallets.some((w) => w.id === walletId)) {
-      return activeWallets;
-    }
+    if (!walletId || activeWallets.some((w) => w.id === walletId)) return activeWallets;
     const existing = wallets.find((w) => w.id === walletId);
     return existing ? [...activeWallets, existing] : activeWallets;
   }, [walletId, activeWallets, wallets]);
@@ -214,25 +206,25 @@ export function RecurringBillsModal({
       subtitle="Atur tagihan bulanan otomatis seperti WiFi, listrik, atau langganan."
       footer={
         <div className="flex items-center justify-end">
-          <Button variant="secondary" onClick={onClose} className="min-h-[44px]">
+          <Button variant="secondary" onClick={onClose}>
             Tutup
           </Button>
         </div>
       }
     >
       <div className="space-y-5">
-        {/* Daftar Tagihan Rutin */}
         <section aria-label="Daftar tagihan rutin" className="space-y-2.5">
           {isLoading ? (
-            <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-4 text-xs text-[var(--muted-foreground)]">
-              Memuat daftar tagihan rutin...
+            <div className="space-y-2 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4">
+              <Skeleton width="60%" height={18} radius={2} index={0} />
+              <Skeleton width="100%" height={14} radius={2} index={1} />
             </div>
           ) : rules.length === 0 ? (
-            <div className="rounded-[14px] border border-dashed border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-xs text-[var(--muted-foreground)]">
+            <div className="rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] px-4 py-3.5 text-xs text-[var(--color-text-secondary)]">
               Belum ada tagihan rutin terdaftar. Tambahkan melalui formulir di bawah.
             </div>
           ) : (
-            <div className="divide-y divide-[var(--border)] rounded-[14px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+            <div className="divide-y divide-[var(--color-border)] overflow-hidden rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)]">
               {rules.map((rule) => {
                 const walletName =
                   rule.walletName ?? wallets.find((w) => w.id === rule.walletId)?.name ?? "Dompet";
@@ -242,12 +234,12 @@ export function RecurringBillsModal({
                   <div
                     key={rule.id}
                     className={`flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors ${
-                      isEditingThis ? "bg-[var(--primary)]/5" : ""
+                      isEditingThis ? "bg-[var(--color-accent-muted)]" : ""
                     }`}
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <strong className="text-sm font-bold text-[var(--foreground)] truncate">
+                        <strong className="truncate text-sm font-bold text-[var(--color-text-primary)]">
                           {rule.merchant}
                         </strong>
                         <Badge tone="neutral">{rule.category}</Badge>
@@ -256,45 +248,43 @@ export function RecurringBillsModal({
                         </Badge>
                         {isEditingThis && <Badge tone="primary">Sedang Diedit</Badge>}
                       </div>
-                      <p className="text-xs text-[var(--muted-foreground)]">
-                        <span className="font-semibold text-[var(--foreground)]">
+                      <p className="text-xs text-[var(--color-text-secondary)]">
+                        <span className="font-semibold text-[var(--color-text-primary)]">
                           Tgl {rule.dueDay}
                         </span>{" "}
                         · {walletName}
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="tabular-nums font-mono text-sm font-bold text-[var(--foreground)] mr-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="mr-1 tabular-nums font-mono text-sm font-bold text-[var(--color-text-primary)]">
                         {formatRupiah(rule.amount, isMasked)}
                       </span>
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         disabled={toggleMutation.isPending}
                         onClick={() =>
                           toggleMutation.mutate({ id: rule.id, isActive: !rule.isActive })
                         }
-                        className="min-h-[44px] rounded-full border border-[var(--control-border)] bg-[var(--card)] px-3 text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] disabled:opacity-45"
                       >
                         {rule.isActive ? "Pause" : "Aktifkan"}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Edit tagihan ${rule.merchant}`}
+                      </Button>
+                      <IconButton
+                        label={`Edit tagihan ${rule.merchant}`}
+                        variant="secondary"
+                        size="sm"
+                        icon={<EditIcon className="w-4 h-4" />}
                         onClick={() => startEdit(rule)}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--control-border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--surface)]"
-                      >
-                        <EditIcon className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Hapus tagihan ${rule.merchant}`}
-                        disabled={deleteMutation.isPending}
+                      />
+                      <IconButton
+                        label={`Hapus tagihan ${rule.merchant}`}
+                        variant="ghost"
+                        size="sm"
+                        isDisabled={deleteMutation.isPending}
+                        icon={<TrashIcon className="w-4 h-4 text-[var(--color-text-error)]" />}
                         onClick={() => deleteMutation.mutate(rule.id)}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--destructive)] hover:bg-[var(--card)] disabled:opacity-45"
-                      >
-                        <TrashIcon className="w-4 h-4" />
-                      </button>
+                      />
                     </div>
                   </div>
                 );
@@ -303,7 +293,6 @@ export function RecurringBillsModal({
           )}
         </section>
 
-        {/* Form Tambah / Edit Tagihan Rutin */}
         <form
           ref={formRef}
           onSubmit={(e) => {
@@ -311,138 +300,67 @@ export function RecurringBillsModal({
             setFormError("");
             saveMutation.mutate();
           }}
-          className="space-y-3.5 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5"
+          className="space-y-3.5 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-background-muted)] p-4 sm:p-5"
         >
-          <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
             {editingId !== null ? "Edit Tagihan Rutin" : "Tambah Tagihan Rutin"}
           </h3>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="modal-rec-merchant"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                Nama Tagihan / Layanan
-              </label>
-              <input
-                id="modal-rec-merchant"
-                type="text"
-                value={merchant}
-                onChange={(e) => setMerchant(e.target.value)}
-                placeholder="Contoh: Spotify, WiFi"
-                className="min-h-[44px] w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-              />
-            </div>
+            <TextInput
+              label="Nama Tagihan / Layanan"
+              value={merchant}
+              onChange={setMerchant}
+              placeholder="Contoh: Spotify, WiFi"
+              width="100%"
+            />
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="modal-rec-amount"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                Nominal Bulanan (Rp)
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                  Rp
-                </span>
-                <input
-                  id="modal-rec-amount"
-                  type="text"
-                  inputMode="numeric"
-                  value={amount}
-                  onChange={(e) => setAmount(formatDigitsInput(e.target.value))}
-                  placeholder="150.000"
-                  className="min-h-[44px] w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] pl-11 pr-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono tabular-nums"
-                />
-              </div>
-            </div>
+            <RupiahInput
+              label="Nominal Bulanan (Rp)"
+              value={amount}
+              onChange={setAmount}
+              placeholder="150.000"
+            />
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="modal-rec-cat"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                Kategori
-              </label>
-              <select
-                id="modal-rec-cat"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="h-11 w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-              >
-                {categoryOptions.length === 0 ? (
-                  <option value="">Tidak ada kategori pengeluaran</option>
-                ) : (
-                  categoryOptions.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
+            <Selector
+              label="Kategori"
+              value={category}
+              onChange={(val) => {
+                if (val) setCategory(val);
+              }}
+              width="100%"
+              options={categoryOptions.map((c) => ({ value: c.name, label: c.name }))}
+            />
 
             <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="modal-rec-wallet"
-                  className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-                >
-                  Dompet Pembayar
-                </label>
-                <select
-                  id="modal-rec-wallet"
-                  value={walletId}
-                  onChange={(e) => setWalletId(Number(e.target.value))}
-                  className="h-11 w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-3 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-                >
-                  {walletOptions.length === 0 ? (
-                    <option value={0}>Tidak ada dompet</option>
-                  ) : (
-                    walletOptions.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
+              <Selector
+                label="Dompet Pembayar"
+                value={String(walletId)}
+                onChange={(val) => {
+                  if (val) setWalletId(Number(val));
+                }}
+                width="100%"
+                options={walletOptions.map((w) => ({ value: String(w.id), label: w.name }))}
+              />
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="modal-rec-due"
-                  className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-                >
-                  Tgl Tempo (1-28)
-                </label>
-                <input
-                  id="modal-rec-due"
-                  type="number"
-                  min={1}
-                  max={28}
-                  value={dueDay}
-                  onChange={(e) => setDueDay(e.target.value)}
-                  className="tabular-nums min-h-[44px] w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono"
-                />
-              </div>
+              <NumberInput
+                label="Tgl Tempo (1-28)"
+                value={dueDay}
+                onChange={(val) => setDueDay(Math.max(1, Math.min(28, Math.round(val || 1))))}
+                min={1}
+                max={28}
+                isIntegerOnly
+                hasNumberSteppers
+                width="100%"
+              />
             </div>
           </div>
 
-          {formError && (
-            <p role="alert" className="text-xs font-medium text-[var(--destructive)]">
-              {formError}
-            </p>
-          )}
+          {formError && <Banner status="error" title={formError} collapsible={false} />}
 
-          <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 border-t border-[var(--border)] pt-3">
+          <div className="flex flex-col-reverse gap-2 border-t border-[var(--color-border)] pt-3 sm:flex-row sm:items-center">
             {editingId !== null && (
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={resetForm}
-                className="w-full sm:w-auto min-h-[44px] rounded-[14px]"
-              >
+              <Button variant="secondary" onClick={resetForm}>
                 Batal Edit
               </Button>
             )}
@@ -451,13 +369,10 @@ export function RecurringBillsModal({
               disabled={
                 saveMutation.isPending || categoryOptions.length === 0 || walletOptions.length === 0
               }
-              className="w-full sm:w-auto sm:ml-auto min-h-[44px] rounded-[14px] px-5 font-bold"
+              isLoading={saveMutation.isPending}
+              className="w-full sm:ml-auto sm:w-auto"
             >
-              {saveMutation.isPending
-                ? "Menyimpan..."
-                : editingId !== null
-                  ? "Simpan Perubahan"
-                  : "Tambah Tagihan"}
+              {editingId !== null ? "Simpan Perubahan" : "Tambah Tagihan"}
             </Button>
           </div>
         </form>

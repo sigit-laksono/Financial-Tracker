@@ -1,5 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { RupiahInput, toIsoDate } from "./AstryxInputs";
 import {
   addMonthsToDate,
   ccCycleForDate,
@@ -271,12 +276,6 @@ export function EditDebtModal({
   // Manual card installments are scheduled by statement (posting date inside a CC cycle).
   const ccBillDays = isCardInstallment && !isSplitPayAccount ? ccDays : null;
   const isReceivable = account.direction === "receivable";
-  const inputClass =
-    "w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all";
-  const selectClass =
-    "h-11 w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all disabled:opacity-60";
-  const labelClass =
-    "block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]";
 
   return (
     <ModalSheet
@@ -302,109 +301,88 @@ export function EditDebtModal({
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
-          <label htmlFor="edit-debt-name" className={labelClass}>
-            {isReceivable ? "Keterangan Piutang" : "Nama Utang / Cicilan"}
-          </label>
-          <input
-            id="edit-debt-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className={inputClass}
-          />
-        </div>
+        <TextInput
+          label={isReceivable ? "Keterangan Piutang" : "Nama Utang / Cicilan"}
+          value={name}
+          onChange={setName}
+          width="100%"
+        />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label htmlFor="edit-debt-lender" className={labelClass}>
-              {isReceivable ? "Peminjam" : "Pemberi Pinjaman"}
-            </label>
-            <input
-              id="edit-debt-lender"
-              type="text"
-              value={lender}
-              onChange={(e) => setLender(e.target.value)}
-              className={inputClass}
-            />
-          </div>
+          <TextInput
+            label={isReceivable ? "Peminjam" : "Pemberi Pinjaman"}
+            value={lender}
+            onChange={setLender}
+            width="100%"
+          />
 
-          <div className="space-y-1.5">
-            <label htmlFor="edit-debt-kind" className={labelClass}>
-              Jenis
-            </label>
-            {isReceivable ? (
-              <input
-                id="edit-debt-kind"
-                type="text"
-                disabled
-                value="Piutang Pribadi / Talangan"
-                className="w-full rounded-[14px] border border-dashed border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold text-[var(--muted-foreground)] cursor-not-allowed"
-              />
-            ) : (
-              <select
-                id="edit-debt-kind"
-                value={kind}
-                disabled={isSplitPayAccount}
-                onChange={(e) => {
-                  const nextKind = e.target.value as DebtKind;
-                  setKind(nextKind);
-                  if (
-                    nextKind === "card_installment" &&
-                    selectedCcWallet &&
-                    lender === account.lender &&
-                    !account.walletId
-                  ) {
-                    setPaymentMethod("Tagihan kartu");
-                  }
-                }}
-                className={selectClass}
-              >
-                <option value="loan">Pinjaman Tunai</option>
-                <option value="card_installment">Cicilan Kartu Kredit</option>
-                <option value="payroll">Potongan Gaji Kantor</option>
-              </select>
-            )}
-          </div>
+          {isReceivable ? (
+            <TextInput
+              label="Jenis"
+              value="Piutang Pribadi / Talangan"
+              onChange={() => {}}
+              isDisabled
+              width="100%"
+            />
+          ) : (
+            <Selector
+              label="Jenis"
+              value={kind}
+              isDisabled={isSplitPayAccount}
+              width="100%"
+              onChange={(val) => {
+                if (!val) return;
+                const nextKind = val as DebtKind;
+                setKind(nextKind);
+                if (
+                  nextKind === "card_installment" &&
+                  selectedCcWallet &&
+                  lender === account.lender &&
+                  !account.walletId
+                ) {
+                  setPaymentMethod("Tagihan kartu");
+                }
+              }}
+              options={[
+                { value: "loan", label: "Pinjaman Tunai" },
+                { value: "card_installment", label: "Cicilan Kartu Kredit" },
+                { value: "payroll", label: "Potongan Gaji Kantor" },
+              ]}
+            />
+          )}
         </div>
 
         {/* Link / Change Credit Card for card_installment */}
         {isCardInstallment && (
-          <div className="space-y-2.5 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
-            <label htmlFor="edit-debt-cc-wallet" className={labelClass}>
-              Kartu Kredit Penanggung Cicilan
-            </label>
+          <div className="space-y-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
             {missingCcWallet ? (
-              <div className="flex items-start gap-2 rounded-[12px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-800 dark:text-rose-200">
-                <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-                <span>
-                  Belum ada dompet Kartu Kredit aktif. Tambahkan dompet Kartu Kredit di menu Dompet
-                  terlebih dahulu agar cicilan ini bisa ditautkan.
-                </span>
-              </div>
+              <Banner
+                status="error"
+                title="Belum ada dompet Kartu Kredit aktif."
+                description="Tambahkan dompet Kartu Kredit di menu Dompet terlebih dahulu agar cicilan ini bisa ditautkan."
+                collapsible={false}
+              />
             ) : (
               <>
-                <select
-                  id="edit-debt-cc-wallet"
-                  value={selectedCcWallet?.id ?? ""}
-                  disabled={isSplitPayAccount}
-                  onChange={(e) => {
-                    const nextId = Number(e.target.value);
+                <Selector
+                  label="Kartu Kredit Penanggung Cicilan"
+                  value={selectedCcWallet?.id !== undefined ? String(selectedCcWallet.id) : ""}
+                  isDisabled={isSplitPayAccount}
+                  width="100%"
+                  onChange={(val) => {
+                    if (!val) return;
+                    const nextId = Number(val);
                     const nextCard = creditCardWallets.find((w) => w.id === nextId);
                     setCcWalletId(nextId);
                     if (nextCard && (!account.walletId || lender === selectedCcWallet?.name)) {
                       setLender(nextCard.name);
                     }
                   }}
-                  className={selectClass}
-                >
-                  {creditCardWallets.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} — Sisa Limit: {formatRupiah(w.balance, isMasked)} (dari{" "}
-                      {formatRupiah(w.creditLimit ?? 0, isMasked)})
-                    </option>
-                  ))}
-                </select>
+                  options={creditCardWallets.map((w) => ({
+                    value: String(w.id),
+                    label: `${w.name} — Sisa Limit: ${formatRupiah(w.balance, isMasked)} (dari ${formatRupiah(w.creditLimit ?? 0, isMasked)})`,
+                  }))}
+                />
                 {selectedCcWallet && (
                   <div className="grid grid-cols-2 gap-2 text-[11px]">
                     <div className="rounded-[10px] bg-[var(--card)] px-3 py-2 border border-dashed border-[var(--border)]">
@@ -422,8 +400,8 @@ export function EditDebtModal({
                       <strong
                         className={`font-mono text-xs ${
                           isCardLimitExceeded
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-emerald-600 dark:text-emerald-400"
+                            ? "text-[var(--color-text-error)]"
+                            : "text-[var(--color-text-success)]"
                         }`}
                       >
                         {formatRupiah(
@@ -435,8 +413,8 @@ export function EditDebtModal({
                   </div>
                 )}
                 {isCardLimitExceeded && selectedCcWallet && (
-                  <div className="flex items-start gap-2 rounded-[12px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-2.5 text-xs text-rose-800 dark:text-rose-200">
-                    <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  <div className="flex items-start gap-2 rounded-[12px] border border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/40 p-2.5 text-xs text-[var(--color-on-error-muted)]">
+                    <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-text-error)]" />
                     <span>
                       Sisa cicilan ({formatRupiah(totalEditedRemaining, isMasked)}) melebihi
                       kapasitas limit {selectedCcWallet.name} (
@@ -449,18 +427,12 @@ export function EditDebtModal({
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <label htmlFor="edit-debt-method" className={labelClass}>
-            Metode Bayar
-          </label>
-          <input
-            id="edit-debt-method"
-            type="text"
-            value={paymentMethod}
-            onChange={(e) => setPaymentMethod(e.target.value)}
-            className={inputClass}
-          />
-        </div>
+        <TextInput
+          label="Metode Bayar"
+          value={paymentMethod}
+          onChange={setPaymentMethod}
+          width="100%"
+        />
 
         {/* Installment Schedule Editor (Preserves Custom Amounts when shifting dates!) */}
         {rows.length > 0 && (
@@ -513,19 +485,22 @@ export function EditDebtModal({
                   <CalendarIcon className="w-3.5 h-3.5 text-[var(--primary)]" />
                   <span>Geser Semua Jatuh Tempo Belum Lunas Mulai Tanggal:</span>
                 </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    id="edit-debt-anchor-date"
-                    type="date"
-                    value={anchorDueDate}
-                    onChange={(e) => setAnchorDueDate(e.target.value)}
-                    className="tabular-nums flex-1 min-w-[150px] rounded-[10px] bg-[var(--surface)] border border-[var(--control-border)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
-                  />
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="min-w-[160px] flex-1">
+                    <DateInput
+                      label="Geser jadwal mulai tanggal"
+                      isLabelHidden
+                      value={toIsoDate(anchorDueDate)}
+                      onChange={(val) => setAnchorDueDate(val ?? "")}
+                      size="sm"
+                      width="100%"
+                    />
+                  </div>
                   <Button
                     type="button"
                     variant="secondary"
+                    size="sm"
                     onClick={handleShiftDatesFromAnchor}
-                    className="min-h-[44px] px-3 text-xs font-bold"
                   >
                     Geser Tanggal (Nominal Tetap)
                   </Button>
@@ -576,35 +551,31 @@ export function EditDebtModal({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 ml-auto">
-                      <input
-                        type="date"
-                        aria-label={
-                          ccBillDays
-                            ? `Tanggal posting cicilan bulan ke-${row.monthIndex}`
-                            : `Tanggal jatuh tempo bulan ke-${row.monthIndex}`
-                        }
-                        title={ccBillDays ? "Tanggal posting di invoice" : undefined}
-                        disabled={isPaid}
-                        value={row.dueDate}
-                        onChange={(e) => handleRowDateChange(row.id, e.target.value)}
-                        className="tabular-nums rounded-[8px] bg-[var(--surface)] border border-[var(--control-border)] px-2.5 py-1.5 text-xs font-semibold text-[var(--foreground)] disabled:opacity-60"
-                      />
-                      <div className="relative w-32">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)] select-none">
-                          Rp
-                        </span>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          aria-label={`Nominal bulan ke-${row.monthIndex}`}
-                          disabled={isPaid}
-                          value={
-                            isPaid
-                              ? (row.actualAmount ?? row.amount).toLocaleString("id-ID")
-                              : row.amountInput
+                      <div className="w-36">
+                        <DateInput
+                          label={
+                            ccBillDays
+                              ? `Tanggal posting cicilan bulan ke-${row.monthIndex}`
+                              : `Tanggal jatuh tempo bulan ke-${row.monthIndex}`
                           }
-                          onChange={(e) => handleRowAmountChange(row.id, e.target.value)}
-                          className="tabular-nums font-mono w-full rounded-[8px] bg-[var(--surface)] border border-[var(--control-border)] pl-8 pr-2 py-1.5 text-xs font-bold text-[var(--foreground)] text-right disabled:opacity-60"
+                          isLabelHidden
+                          isDisabled={isPaid}
+                          value={toIsoDate(row.dueDate)}
+                          onChange={(val) => handleRowDateChange(row.id, val ?? "")}
+                          size="sm"
+                          width="100%"
+                        />
+                      </div>
+                      <div className="w-36">
+                        <RupiahInput
+                          label={`Nominal bulan ke-${row.monthIndex}`}
+                          isLabelHidden
+                          isDisabled={isPaid}
+                          value={
+                            isPaid ? String(row.actualAmount ?? row.amount) : row.amountInput
+                          }
+                          onChange={(val) => handleRowAmountChange(row.id, val)}
+                          size="sm"
                         />
                       </div>
                     </div>
@@ -615,15 +586,7 @@ export function EditDebtModal({
           </div>
         )}
 
-        {error && (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-[14px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
-          >
-            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+        {error && <Banner status="error" title={error} collapsible={false} />}
       </form>
     </ModalSheet>
   );

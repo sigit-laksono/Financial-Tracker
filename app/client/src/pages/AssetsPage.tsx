@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { RupiahInput } from "../components/AstryxInputs";
 import { api, ApiError, type AssetCategory, type AssetDto, type AssetType } from "../lib/api";
-import { MAX_IDR_AMOUNT, formatDigitsInput, formatRupiah, parsePositiveInt } from "../lib/format";
+import { MAX_IDR_AMOUNT, formatRupiah, parsePositiveInt } from "../lib/format";
 import { usePrivacyMode } from "../lib/usePrivacyMode";
 import { BankBadge } from "../components/BankBadge";
-import { AlertIcon, AssetIcon, EditIcon, PlusIcon, TrashIcon } from "../components/Icons";
+import { AssetIcon, EditIcon, PlusIcon, TrashIcon } from "../components/Icons";
 import { Badge, Button, Card, ModalSheet, StateView } from "../components/UI";
 
 const ASSET_TYPE_META: Record<AssetType, { label: string; code: string }> = {
@@ -344,7 +348,7 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
                               isMasked
                                 ? "text-[var(--muted-foreground)]"
                                 : isProfit
-                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  ? "text-[var(--color-text-success)]"
                                   : "text-[var(--destructive)]"
                             }`}
                           >
@@ -408,7 +412,7 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
                       onClick={() => setDeletingAsset(asset)}
                       aria-label={`Hapus ${asset.name}`}
                       title="Hapus aset ini"
-                      className="inline-flex min-h-[44px] h-11 w-11 items-center justify-center rounded-[10px] text-[var(--muted-foreground)] hover:bg-rose-50 hover:text-[var(--destructive)] dark:hover:bg-rose-950/30 transition-colors"
+                      className="inline-flex min-h-[44px] h-11 w-11 items-center justify-center rounded-[10px] text-[var(--muted-foreground)] hover:bg-[var(--color-error-muted)]/40 hover:text-[var(--destructive)] transition-colors"
                     >
                       <TrashIcon className="w-4 h-4" />
                     </button>
@@ -465,7 +469,7 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
               className={
                 isMasked
                   ? "text-[var(--hero-card-foreground)]"
-                  : "text-emerald-600 dark:text-emerald-400"
+                  : "text-[var(--color-text-success)]"
               }
             >
               Total Aset: {formatRupiah(data.totalAssets, isMasked)}
@@ -478,7 +482,7 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
                     ? "text-[var(--destructive)]"
                     : debtToAssetRatio > 35
                       ? "text-[var(--highlight-text)]"
-                      : "text-emerald-600 dark:text-emerald-400"
+                      : "text-[var(--color-text-success)]"
               }
             >
               {isRatioInfinite
@@ -512,13 +516,13 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
                 aria-hidden="true"
                 title="Batas ideal <= 35%"
                 style={{ left: marker35Left }}
-                className="absolute -top-1 -bottom-1 w-0.5 bg-emerald-600 dark:bg-emerald-400"
+                className="absolute -top-1 -bottom-1 w-0.5 bg-[var(--color-success)]"
               />
               <span
                 aria-hidden="true"
                 title="Batas waspada 50%"
                 style={{ left: marker50Left }}
-                className="absolute -top-1 -bottom-1 w-0.5 bg-amber-600 dark:bg-amber-400"
+                className="absolute -top-1 -bottom-1 w-0.5 bg-[var(--color-warning)]"
               />
               {maxRatioScale > 100 && (
                 <span
@@ -551,11 +555,11 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
 
           <div className="mt-3 pt-2.5 border-t border-[var(--border)]/60 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--muted-foreground)]">
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--color-success)]" aria-hidden="true" />
               <span>Ideal (≤ 35%)</span>
             </span>
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--color-warning)]" aria-hidden="true" />
               <span>Waspada (35%–50%)</span>
             </span>
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -591,7 +595,7 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
             className={`metric-value-compact font-extrabold ${
               isMasked
                 ? "text-[var(--foreground)]"
-                : "text-emerald-600 dark:text-emerald-400"
+                : "text-[var(--color-text-success)]"
             }`}
           >
             {formatRupiah(totalInvestmentAssets, isMasked)}
@@ -607,7 +611,7 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
           </span>
           <p
             className={`metric-value-compact font-extrabold ${
-              isMasked ? "text-[var(--foreground)]" : "text-sky-600 dark:text-sky-400"
+              isMasked ? "text-[var(--foreground)]" : "text-[var(--color-text-info)]"
             }`}
           >
             {formatRupiah(totalFixedAssets, isMasked)}
@@ -694,7 +698,7 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
           </div>
 
           {breakdown.liabilities.length === 0 ? (
-            <div className="p-4 text-center text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+            <div className="p-4 text-center text-xs text-[var(--color-text-success)] font-semibold">
               Posisi aman. Tidak ada kewajiban utang aktif saat ini.
             </div>
           ) : (
@@ -752,140 +756,69 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
         }
       >
         <form id="asset-form" onSubmit={handleSaveForm} className="space-y-4">
-          {formError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-[14px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
-            >
-              <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{formError}</span>
-            </div>
-          )}
+          {formError && <Banner status="error" title={formError} collapsible={false} />}
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="asset-name-input"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Nama Aset <span className="text-[var(--destructive)]">*</span>
-            </label>
-            <input
-              id="asset-name-input"
-              type="text"
-              required
-              value={formName}
-              onChange={(e) => setFormName(e.target.value)}
-              placeholder="Contoh: Emas Antam, Saham BBCA"
-              className="h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+          <TextInput
+            label="Nama Aset"
+            value={formName}
+            onChange={setFormName}
+            placeholder="Contoh: Emas Antam, Saham BBCA"
+            isRequired
+            width="100%"
+          />
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Selector
+              label="Kategori Utama"
+              value={formCategory}
+              onChange={(val) => {
+                if (val) setFormCategory(val as AssetCategory);
+              }}
+              width="100%"
+              options={[
+                { value: "investment", label: "Aset Investasi (Liquid/Growth)" },
+                { value: "fixed", label: "Aset Fisik (Tetap/Produktif)" },
+              ]}
+            />
+
+            <Selector
+              label="Tipe Aset"
+              value={formType}
+              onChange={(val) => {
+                if (val) setFormType(val as AssetType);
+              }}
+              width="100%"
+              options={Object.entries(ASSET_TYPE_META).map(([key, meta]) => ({
+                value: key,
+                label: meta.label,
+              }))}
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="asset-cat-select"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                Kategori Utama
-              </label>
-              <select
-                id="asset-cat-select"
-                value={formCategory}
-                onChange={(e) => setFormCategory(e.target.value as AssetCategory)}
-                className="h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-              >
-                <option value="investment">Aset Investasi (Liquid/Growth)</option>
-                <option value="fixed">Aset Fisik (Tetap/Produktif)</option>
-              </select>
-            </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <RupiahInput
+              label="Nilai Taksiran Sekarang"
+              value={formValuation}
+              onChange={setFormValuation}
+              placeholder="0"
+              isRequired
+            />
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="asset-type-select"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                Tipe Aset
-              </label>
-              <select
-                id="asset-type-select"
-                value={formType}
-                onChange={(e) => setFormType(e.target.value as AssetType)}
-                className="h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-              >
-                {Object.entries(ASSET_TYPE_META).map(([key, meta]) => (
-                  <option key={key} value={key}>
-                    {meta.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="asset-val-input"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                Nilai Taksiran Sekarang <span className="text-[var(--destructive)]">*</span>
-              </label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                  Rp
-                </span>
-                <input
-                  id="asset-val-input"
-                  type="text"
-                  required
-                  inputMode="numeric"
-                  value={formValuation}
-                  onChange={(e) => setFormValuation(formatDigitsInput(e.target.value))}
-                  placeholder="0"
-                  className="tabular-nums h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] pl-11 pr-3.5 font-mono text-sm font-bold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="asset-cost-input"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-              >
-                Modal Beli Awal (Opsional)
-              </label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                  Rp
-                </span>
-                <input
-                  id="asset-cost-input"
-                  type="text"
-                  inputMode="numeric"
-                  value={formCost}
-                  onChange={(e) => setFormCost(formatDigitsInput(e.target.value))}
-                  placeholder="0"
-                  className="tabular-nums h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] pl-11 pr-3.5 font-mono text-sm font-bold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="asset-notes-input"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Catatan Tambahan (Opsional)
-            </label>
-            <input
-              id="asset-notes-input"
-              type="text"
-              value={formNotes}
-              onChange={(e) => setFormNotes(e.target.value)}
-              placeholder="Contoh: Portofolio Bibit, BPKB lengkap"
-              className="h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+            <RupiahInput
+              label="Modal Beli Awal (Opsional)"
+              value={formCost}
+              onChange={setFormCost}
+              placeholder="0"
             />
           </div>
+
+          <TextInput
+            label="Catatan Tambahan (Opsional)"
+            value={formNotes}
+            onChange={setFormNotes}
+            placeholder="Contoh: Portofolio Bibit, BPKB lengkap"
+            width="100%"
+          />
         </form>
       </ModalSheet>
 
@@ -920,42 +853,18 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
       >
         <form id="asset-quick-val-form" onSubmit={handleSaveQuickValuation} className="space-y-4">
           {quickValuationError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-[14px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
-            >
-              <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{quickValuationError}</span>
-            </div>
+            <Banner status="error" title={quickValuationError} collapsible={false} />
           )}
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="quick-val-input"
-              className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-            >
-              Nilai Taksiran Terkini (Rupiah)
-            </label>
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                Rp
-              </span>
-              <input
-                id="quick-val-input"
-                type="text"
-                required
-                inputMode="numeric"
-                value={quickValuationInput}
-                onChange={(e) => setQuickValuationInput(formatDigitsInput(e.target.value))}
-                placeholder="0"
-                className="tabular-nums h-11 w-full rounded-[12px] bg-[var(--surface)] border border-[var(--control-border)] pl-11 pr-3.5 font-mono text-base font-black text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-              />
-            </div>
-            <p className="text-[11px] text-[var(--muted-foreground)]">
-              Nilai pasar wajar aset saat ini. Perubahan akan langsung mengkalkulasi ulang total Net
-              Worth Anda.
-            </p>
-          </div>
+          <RupiahInput
+            label="Nilai Taksiran Terkini (Rupiah)"
+            description="Nilai pasar wajar aset saat ini. Perubahan akan langsung mengkalkulasi ulang total Net Worth Anda."
+            value={quickValuationInput}
+            onChange={setQuickValuationInput}
+            placeholder="0"
+            size="lg"
+            isRequired
+          />
         </form>
       </ModalSheet>
 

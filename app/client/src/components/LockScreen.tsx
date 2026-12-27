@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { api, ApiError } from "../lib/api";
-import { AlertIcon, LockIcon } from "./Icons";
-import { Button, Card } from "./UI";
+import { LockIcon } from "./Icons";
 
 const MIN_PIN_LENGTH = 4;
 
@@ -62,85 +65,67 @@ export function LockScreen({
     }
   };
 
-  const inputClass =
-    "min-h-[44px] w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3.5 text-base text-[var(--foreground)]";
-
   return (
-    <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--background)] px-4 py-8">
-      <Card className="w-full max-w-sm space-y-5 p-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-[14px] bg-[var(--hero)] text-[var(--hero-foreground)]">
-            <LockIcon className="w-5 h-5" />
+    <main className="flex min-h-[100dvh] items-center justify-center bg-[var(--color-background-body)] px-4 py-8">
+      <Card variant="default" padding={6} className="w-full max-w-sm">
+        <div className="space-y-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[var(--color-background-inverted)] text-[var(--color-on-accent)]">
+              <LockIcon className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-[var(--color-text-primary)]">
+                Financial Tracker
+              </h1>
+              <p className="text-xs text-[var(--color-text-secondary)]">
+                {isSetup
+                  ? "Buat PIN pemilik sebelum mulai memakai aplikasi"
+                  : "Masukkan PIN pemilik untuk membuka"}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-[var(--foreground)]">Financial Tracker</h1>
-            <p className="text-sm text-[var(--muted-foreground)]">
-              {isSetup
-                ? "Buat PIN pemilik sebelum mulai memakai aplikasi"
-                : "Masukkan PIN pemilik untuk membuka"}
-            </p>
-          </div>
-        </div>
 
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="unlock-pin"
-              className="block text-sm font-semibold text-[var(--foreground)]"
-            >
-              {isSetup ? "PIN / Kata Sandi Baru" : "PIN / Kata Sandi"}
-            </label>
-            <input
-              id="unlock-pin"
+          <form onSubmit={submit} className="space-y-4">
+            <TextInput
               type="password"
-              autoComplete={isSetup ? "new-password" : "current-password"}
+              label={isSetup ? "PIN / Kata Sandi Baru" : "PIN / Kata Sandi"}
               value={pin}
-              onChange={(e) => setPin(e.target.value)}
+              onChange={(val) => setPin(val)}
+              autoComplete={isSetup ? "new-password" : "current-password"}
               placeholder={isSetup ? `Minimal ${MIN_PIN_LENGTH} karakter` : "Masukkan PIN"}
-              className={inputClass}
+              width="100%"
+              size="lg"
+              isRequired
             />
-          </div>
 
-          {isSetup && (
-            <div className="space-y-1.5">
-              <label
-                htmlFor="unlock-pin-confirm"
-                className="block text-sm font-semibold text-[var(--foreground)]"
-              >
-                Ulangi PIN
-              </label>
-              <input
-                id="unlock-pin-confirm"
+            {isSetup && (
+              <TextInput
                 type="password"
-                autoComplete="new-password"
+                label="Ulangi PIN"
                 value={confirmPin}
-                onChange={(e) => setConfirmPin(e.target.value)}
+                onChange={(val) => setConfirmPin(val)}
+                autoComplete="new-password"
                 placeholder="Ketik ulang PIN"
-                className={inputClass}
+                width="100%"
+                size="lg"
+                isRequired
               />
-            </div>
-          )}
+            )}
 
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-[10px] border border-[var(--destructive)] bg-[var(--surface)] p-3 text-sm text-[var(--destructive)]"
-            >
-              <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
+            {error && (
+              <Banner status="error" title={error} collapsible={false} />
+            )}
 
-          <Button type="submit" disabled={busy} className="w-full">
-            {busy
-              ? isSetup
-                ? "Menyimpan..."
-                : "Memeriksa..."
-              : isSetup
-                ? "Simpan PIN & Buka"
-                : "Buka Aplikasi"}
-          </Button>
-        </form>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              width="100%"
+              isLoading={busy}
+              label={isSetup ? "Simpan PIN & Buka" : "Buka Aplikasi"}
+            />
+          </form>
+        </div>
       </Card>
     </main>
   );

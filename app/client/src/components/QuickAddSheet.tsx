@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Selector, type SelectorOptionType } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { RupiahInput, toIsoDate } from "./AstryxInputs";
 import {
   api,
   ApiError,
@@ -10,7 +17,6 @@ import {
 } from "../lib/api";
 import {
   formatCompactRupiah,
-  formatDigitsInput,
   formatRupiah,
   formatShortDate,
   jakartaToday,
@@ -183,14 +189,16 @@ function CategoryPicker({
             }
           }}
         >
-          <input
-            ref={searchInputRef}
-            type="text"
+          <TextInput
+            type="search"
+            label="Cari kategori"
+            isLabelHidden
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
             placeholder="Cari kategori..."
-            aria-label="Cari kategori"
-            className="h-10 w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20"
+            hasAutoFocus
+            size="sm"
+            width="100%"
           />
           <div className="max-h-56 overflow-y-auto space-y-1 pr-0.5">
             {!hasMatches ? (
@@ -969,10 +977,6 @@ export function QuickAddSheet({
     return dt.toISOString().slice(0, 10);
   }, []);
 
-  const inputClass =
-    "w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all";
-  const selectClass =
-    "h-11 w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all";
   const labelClass =
     "block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]";
 
@@ -1128,75 +1132,67 @@ export function QuickAddSheet({
               {mode === "settle" ? (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <label htmlFor="settle-target" className={labelClass}>
-                      Tagihan atau Cicilan yang Dibayar
-                    </label>
-                    <select
-                      id="settle-target"
+                    <Selector
+                      label="Tagihan atau Cicilan yang Dibayar"
                       value={settleTarget}
-                      onChange={(e) => setSettleTarget(e.target.value)}
-                      className={selectClass}
-                    >
-                      {selectedInsts.length > 1 && settleTarget.startsWith("inst:") && (
-                        <option value={settleTarget}>
-                          {selectedInsts.length} Angsuran Terpilih ({formatRupiah(selectedSettleBillAmount, isMasked)})
-                        </option>
-                      )}
-                      {unpaidCcCycles.length > 0 && (
-                        <optgroup label="Tagihan Kartu Kredit">
-                          {unpaidCcCycles.map((c) => (
-                            <option key={c.key} value={c.key}>
-                              {c.walletName} · Siklus {c.cycleKey} ({formatRupiah(c.remainingBill, isMasked)})
-                            </option>
-                          ))}
-                        </optgroup>
-                      )}
-                      {upcomingInstallments.length > 0 && (
-                        <optgroup label="Cicilan Utang Mendatang">
-                          {upcomingInstallments.map((i) => (
-                            <option key={`inst:${i.id}`} value={`inst:${i.id}`}>
-                              {i.accountName} ({formatShortDate(i.dueDate)}) -{" "}
-                              {formatRupiah(i.plannedAmount, isMasked)}
-                            </option>
-                          ))}
-                        </optgroup>
-                      )}
-                    </select>
-                    {unpaidCcCycles.length === 0 && upcomingInstallments.length === 0 && (
-                      <p className="text-xs text-[var(--muted-foreground)]">
-                        Tidak ada cicilan atau tagihan CC yang menunggu pembayaran.
-                      </p>
-                    )}
+                      onChange={(val) => {
+                        if (val) setSettleTarget(val);
+                      }}
+                      width="100%"
+                      options={(() => {
+                        const opts: SelectorOptionType[] = [];
+                        if (selectedInsts.length > 1 && settleTarget.startsWith("inst:")) {
+                          opts.push({
+                            value: settleTarget,
+                            label: `${selectedInsts.length} Angsuran Terpilih (${formatRupiah(selectedSettleBillAmount, isMasked)})`,
+                          });
+                        }
+                        if (unpaidCcCycles.length > 0) {
+                          opts.push({
+                            type: "section",
+                            title: "Tagihan Kartu Kredit",
+                            options: unpaidCcCycles.map((c) => ({
+                              value: c.key,
+                              label: `${c.walletName} · Siklus ${c.cycleKey} (${formatRupiah(c.remainingBill, isMasked)})`,
+                            })),
+                          });
+                        }
+                        if (upcomingInstallments.length > 0) {
+                          opts.push({
+                            type: "section",
+                            title: "Cicilan Utang Mendatang",
+                            options: upcomingInstallments.map((i) => ({
+                              value: `inst:${i.id}`,
+                              label: `${i.accountName} (${formatShortDate(i.dueDate)}) - ${formatRupiah(i.plannedAmount, isMasked)}`,
+                            })),
+                          });
+                        }
+                        return opts;
+                      })()}
+                      emptyText="Tidak ada cicilan atau tagihan CC yang menunggu pembayaran."
+                    />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label htmlFor="settle-wallet" className={labelClass}>
-                      {isReceivableSettle ? "Terima ke Dompet" : "Bayar Dari Dompet"}
-                    </label>
-                    <select
-                      id="settle-wallet"
-                      value={walletId}
-                      onChange={(e) => setWalletId(Number(e.target.value))}
-                      className={selectClass}
-                    >
-                      {cashWallets.map((w) => (
-                        <option key={w.id} value={w.id}>
-                          {w.name} · {formatRupiah(w.balance, isMasked)}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="space-y-2">
+                    <Selector
+                      label={isReceivableSettle ? "Terima ke Dompet" : "Bayar Dari Dompet"}
+                      value={String(walletId)}
+                      onChange={(val) => {
+                        if (val) setWalletId(Number(val));
+                      }}
+                      width="100%"
+                      options={cashWallets.map((w) => ({
+                        value: String(w.id),
+                        label: `${w.name} · ${formatRupiah(w.balance, isMasked)}`,
+                      }))}
+                    />
                     {isSettleInsufficient && selectedSettleWallet && (
-                      <div className="rounded-[14px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2">
-                        <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-                        <div>
-                          <p className="font-bold">Saldo Dompet Tidak Mencukupi!</p>
-                          <p className="mt-0.5">
-                            Saldo {selectedSettleWallet.name} saat ini{" "}
-                            {formatRupiah(selectedSettleWallet.balance, isMasked)}, sedangkan tagihan sebesar{" "}
-                            {formatRupiah(selectedSettleBillAmount, isMasked)}. Pembayaran tidak dapat diproses.
-                          </p>
-                        </div>
-                      </div>
+                      <Banner
+                        status="error"
+                        title="Saldo Dompet Tidak Mencukupi!"
+                        description={`Saldo ${selectedSettleWallet.name} saat ini ${formatRupiah(selectedSettleWallet.balance, isMasked)}, sedangkan tagihan sebesar ${formatRupiah(selectedSettleBillAmount, isMasked)}. Pembayaran tidak dapat diproses.`}
+                        collapsible={false}
+                      />
                     )}
                   </div>
                 </div>
@@ -1204,22 +1200,18 @@ export function QuickAddSheet({
                 <>
                   {/* Nominal Input & Quick Preset Buttons */}
                   <div className="space-y-1.5">
-                    <label htmlFor="tx-amount" className={labelClass}>
-                      Nominal (Rp)
-                    </label>
-                    <input
-                      ref={amountInputRef}
-                      id="tx-amount"
-                      inputMode="numeric"
+                    <RupiahInput
+                      label="Nominal (Rp)"
                       value={amountInput}
-                      onChange={(e) => setAmountInput(formatDigitsInput(e.target.value))}
+                      onChange={setAmountInput}
                       placeholder="0"
-                      className="tabular-nums min-h-[50px] w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 py-3 text-2xl font-black text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
+                      size="lg"
+                      hasAutoFocus={!editingTx && open}
                     />
 
                     {/* Spell-out nominal otomatis */}
                     {parsedTotalAmount > 0 && (
-                      <p className="text-xs font-semibold text-[var(--primary)] transition-all">
+                      <p className="text-xs font-semibold text-[var(--color-text-secondary)]">
                         {spellOutRupiah(parsedTotalAmount)}
                       </p>
                     )}
@@ -1296,173 +1288,136 @@ export function QuickAddSheet({
                         )}
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <label htmlFor="tx-from-wallet" className={labelClass}>
-                            Dari Dompet
-                          </label>
-                          <select
-                            id="tx-from-wallet"
-                            value={walletId}
-                            onChange={(e) => setWalletId(Number(e.target.value))}
-                            className={selectClass}
-                          >
-                            {selectableWallets.map((w) => (
-                              <option key={w.id} value={w.id}>
-                                {w.name}
-                                {!w.isActive ? " (Nonaktif)" : ""} · {formatRupiah(w.balance, isMasked)}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <label htmlFor="tx-to-wallet" className={labelClass}>
-                            Ke Dompet
-                          </label>
-                          <select
-                            id="tx-to-wallet"
-                            value={toWalletId}
-                            onChange={(e) => setToWalletId(Number(e.target.value))}
-                            className={selectClass}
-                          >
-                            {transferToWallets.map((w) => (
-                              <option key={w.id} value={w.id}>
-                                {w.name}
-                                {!w.isActive ? " (Nonaktif)" : ""} · {formatRupiah(w.balance, isMasked)}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
+                        <Selector
+                          label="Dari Dompet"
+                          value={String(walletId)}
+                          onChange={(val) => {
+                            if (val) setWalletId(Number(val));
+                          }}
+                          width="100%"
+                          options={selectableWallets.map((w) => ({
+                            value: String(w.id),
+                            label: `${w.name}${!w.isActive ? " (Nonaktif)" : ""} · ${formatRupiah(w.balance, isMasked)}`,
+                          }))}
+                        />
+                        <Selector
+                          label="Ke Dompet"
+                          value={String(toWalletId)}
+                          onChange={(val) => {
+                            if (val) setToWalletId(Number(val));
+                          }}
+                          width="100%"
+                          options={transferToWallets.map((w) => ({
+                            value: String(w.id),
+                            label: `${w.name}${!w.isActive ? " (Nonaktif)" : ""} · ${formatRupiah(w.balance, isMasked)}`,
+                          }))}
+                        />
                       </div>
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
-                            <label htmlFor="tx-admin-fee" className={labelClass}>
+                            <span className="text-xs font-semibold text-[var(--color-text-primary)]">
                               Biaya Admin
-                            </label>
+                            </span>
                             <div className="flex items-center gap-1">
                               {[
                                 [0, "Gratis"],
                                 [2500, "2.500"],
                                 [6500, "6.500"],
                               ].map(([feeVal, label]) => (
-                                <button
+                                <Button
                                   key={label}
-                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
                                   onClick={() =>
-                                    setAdminFeeInput(
-                                      feeVal === 0 ? "" : (feeVal as number).toLocaleString("id-ID"),
-                                    )
+                                    setAdminFeeInput(feeVal === 0 ? "" : String(feeVal))
                                   }
-                                  className="rounded-[8px] border border-[var(--control-border)] bg-[var(--surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
                                 >
                                   {label}
-                                </button>
+                                </Button>
                               ))}
                             </div>
                           </div>
-                          <input
-                            id="tx-admin-fee"
-                            inputMode="numeric"
+                          <RupiahInput
+                            label="Biaya Admin"
+                            isLabelHidden
                             value={adminFeeInput}
-                            onChange={(e) => setAdminFeeInput(formatDigitsInput(e.target.value))}
+                            onChange={setAdminFeeInput}
                             placeholder="0 jika gratis"
-                            className={`tabular-nums ${inputClass}`}
                           />
                         </div>
-                        <div className="space-y-1.5">
-                          <label htmlFor="tx-transfer-label" className={labelClass}>
-                            Keterangan (Opsional)
-                          </label>
-                          <input
-                            id="tx-transfer-label"
-                            type="text"
-                            value={merchant}
-                            onChange={(e) => setMerchant(e.target.value)}
-                            placeholder="Otomatis: Transfer ke..."
-                            className={inputClass}
-                          />
-                        </div>
+                        <TextInput
+                          label="Keterangan (Opsional)"
+                          value={merchant}
+                          onChange={setMerchant}
+                          placeholder="Otomatis: Transfer ke..."
+                          width="100%"
+                        />
                       </div>
                       {isTransferInsufficient && selectedTransferWallet && (
-                        <div className="rounded-[14px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-800 dark:text-rose-200 flex items-start gap-2">
-                          <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-                          <div>
-                            <p className="font-bold">Saldo Dompet Tidak Mencukupi!</p>
-                            <p className="mt-0.5">
-                              Saldo {selectedTransferWallet.name} saat ini{" "}
-                              {formatRupiah(effectiveTransferBalance, isMasked)}, sedangkan kebutuhan
-                              transfer + admin sebesar {formatRupiah(transferTotalNeeded, isMasked)}.
-                            </p>
-                          </div>
-                        </div>
+                        <Banner
+                          status="error"
+                          title="Saldo Dompet Tidak Mencukupi!"
+                          description={`Saldo ${selectedTransferWallet.name} saat ini ${formatRupiah(effectiveTransferBalance, isMasked)}, sedangkan kebutuhan transfer + admin sebesar ${formatRupiah(transferTotalNeeded, isMasked)}.`}
+                          collapsible={false}
+                        />
                       )}
                     </div>
                   ) : (
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <div className="space-y-1.5">
-                          <label htmlFor="tx-merchant" className={labelClass}>
-                            {mode === "income" ? "Sumber Pemasukan" : "Merchant / Keterangan"}
-                          </label>
-                          <input
-                            id="tx-merchant"
-                            type="text"
-                            value={merchant}
-                            onChange={(e) => handleMerchantChange(e.target.value)}
-                            placeholder={
-                              mode === "income" ? "Contoh: Gaji, Bonus" : "Contoh: Warung, Kopi"
-                            }
-                            className={inputClass}
-                          />
-                        </div>
+                        <TextInput
+                          label={mode === "income" ? "Sumber Pemasukan" : "Merchant / Keterangan"}
+                          value={merchant}
+                          onChange={handleMerchantChange}
+                          placeholder={
+                            mode === "income" ? "Contoh: Gaji, Bonus" : "Contoh: Warung, Kopi"
+                          }
+                          width="100%"
+                        />
 
                         {/* Merchant auto-suggestions */}
                         {matchingSuggestions.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 pt-1">
                             {matchingSuggestions.slice(0, 3).map((s) => (
-                              <button
+                              <Button
                                 key={s.merchant}
-                                type="button"
+                                variant="secondary"
+                                size="sm"
                                 onClick={() => {
                                   setMerchant(s.merchant);
                                   setCategory(s.category);
                                   setWalletId(s.walletId);
                                   if (!amountInput && s.lastUsedAmount > 0) {
-                                    setAmountInput(s.lastUsedAmount.toLocaleString("id-ID"));
+                                    setAmountInput(String(s.lastUsedAmount));
                                   }
                                 }}
-                                className="min-h-[38px] rounded-[10px] border border-[var(--control-border)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] hover:border-[var(--primary)]"
                               >
-                                Pernah dicatat: <strong>{s.merchant}</strong> ({s.category})
-                              </button>
+                                {`${s.merchant} (${s.category})`}
+                              </Button>
                             ))}
                           </div>
                         )}
                       </div>
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <label htmlFor="tx-wallet" className={labelClass}>
-                            {mode === "income" ? "Masuk ke Dompet" : "Sumber Dana"}
-                          </label>
-                          <select
-                            id="tx-wallet"
-                            value={walletId}
-                            onChange={(e) => setWalletId(Number(e.target.value))}
-                            className={selectClass}
-                          >
-                            {selectableWallets.map((w) => (
-                              <option key={w.id} value={w.id}>
-                                {w.name}
-                                {!w.isActive ? " (Nonaktif)" : ""} ·{" "}
-                                {w.type === "credit_card"
-                                  ? `Limit ${formatRupiah(w.balance, isMasked)}`
-                                  : formatRupiah(w.balance, isMasked)}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
+                        <Selector
+                          label={mode === "income" ? "Masuk ke Dompet" : "Sumber Dana"}
+                          value={String(walletId)}
+                          onChange={(val) => {
+                            if (val) setWalletId(Number(val));
+                          }}
+                          width="100%"
+                          options={selectableWallets.map((w) => ({
+                            value: String(w.id),
+                            label: `${w.name}${!w.isActive ? " (Nonaktif)" : ""} · ${
+                              w.type === "credit_card"
+                                ? `Limit ${formatRupiah(w.balance, isMasked)}`
+                                : formatRupiah(w.balance, isMasked)
+                            }`,
+                          }))}
+                        />
 
                         {!isSplit && (
                           <div className="space-y-1.5">
@@ -1488,12 +1443,12 @@ export function QuickAddSheet({
                         <div
                           className={`rounded-[14px] border p-3 text-xs flex items-start gap-2 ${
                             isCcLimitExceeded
-                              ? "border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200"
+                              ? "border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/40 text-[var(--color-on-error-muted)]"
                               : "border-dashed border-[var(--border)] bg-[var(--surface)] text-[var(--muted-foreground)]"
                           }`}
                         >
                           {isCcLimitExceeded && (
-                            <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                            <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-text-error)]" />
                           )}
                           <div className="flex-1 space-y-0.5">
                             {isCcLimitExceeded ? (
@@ -1597,63 +1552,52 @@ export function QuickAddSheet({
                   </button>
                 </div>
               </div>
-              <input
-                id="tx-date"
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className={`tabular-nums ${inputClass}`}
+              <DateInput
+                label="Tanggal"
+                isLabelHidden
+                value={toIsoDate(date)}
+                onChange={(val) => setDate(val ?? "")}
+                width="100%"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="tx-note" className={labelClass}>
-                Catatan (Opsional)
-              </label>
-              <input
-                id="tx-note"
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Catatan tambahan"
-                className={inputClass}
-              />
-            </div>
+            <TextInput
+              label="Catatan (Opsional)"
+              value={note}
+              onChange={setNote}
+              placeholder="Catatan tambahan"
+              width="100%"
+            />
 
             {/* Toggle Pecah Kategori (Split Struk) for expense */}
             {mode === "expense" && (
-              <div className="space-y-3 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
+              <div className="space-y-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="inline-flex min-h-[40px] items-center gap-2 text-xs font-bold text-[var(--foreground)] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={isSplit}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setIsSplit(checked);
-                        if (checked && splits.length < 2) {
-                          setSplits([
-                            {
-                              keyId: `split-1`,
-                              category,
-                              amountInput: "",
-                              note: "",
-                            },
-                            {
-                              keyId: `split-2`,
-                              category:
-                                expenseCategories.find((c) => c.name !== category)?.name ??
-                                "Belanja",
-                              amountInput: "",
-                              note: "",
-                            },
-                          ]);
-                        }
-                      }}
-                      className="h-4 w-4 rounded accent-[var(--primary)]"
-                    />
-                    Pecah Kategori (Split Struk)
-                  </label>
+                  <CheckboxInput
+                    label="Pecah Kategori (Split Struk)"
+                    value={isSplit}
+                    onChange={(checked) => {
+                      setIsSplit(checked);
+                      if (checked && splits.length < 2) {
+                        setSplits([
+                          {
+                            keyId: `split-1`,
+                            category,
+                            amountInput: "",
+                            note: "",
+                          },
+                          {
+                            keyId: `split-2`,
+                            category:
+                              expenseCategories.find((c) => c.name !== category)?.name ??
+                              "Belanja",
+                            amountInput: "",
+                            note: "",
+                          },
+                        ]);
+                      }
+                    }}
+                  />
                   {isSplit && (
                     <Badge
                       tone={splitDelta === 0 ? "soft" : splitDelta > 0 ? "highlight" : "danger"}
@@ -1672,86 +1616,79 @@ export function QuickAddSheet({
                     {splits.map((s, idx) => (
                       <div
                         key={s.keyId}
-                        className="space-y-2 rounded-[14px] border border-[var(--border)] bg-[var(--card)] p-2.5 shadow-2xs"
+                        className="space-y-2 rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-2.5"
                       >
                         <div className="flex items-center gap-2">
-                          <div className="flex-1 min-w-0">
-                            <label htmlFor={`split-cat-${s.keyId}`} className="sr-only">
-                              Kategori Pecahan {idx + 1}
-                            </label>
-                            <select
-                              id={`split-cat-${s.keyId}`}
+                          <div className="min-w-0 flex-1">
+                            <Selector
+                              label={`Kategori Pecahan ${idx + 1}`}
+                              isLabelHidden
+                              size="sm"
                               value={s.category}
-                              onChange={(e) => {
+                              onChange={(val) => {
+                                if (!val) return;
                                 const next = [...splits];
-                                next[idx]!.category = e.target.value;
+                                next[idx]!.category = val;
                                 setSplits(next);
                               }}
-                              className="h-11 w-full rounded-[10px] bg-[var(--surface)] border border-[var(--control-border)] px-3 text-xs font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"
-                            >
-                              {s.category &&
-                                !expenseCategories.some((cat) => cat.name === s.category) && (
-                                  <option value={s.category}>
-                                    {categories.find((c) => c.name === s.category)?.isArchived
-                                      ? `${s.category} (Diarsipkan)`
-                                      : s.category}
-                                  </option>
-                                )}
-                              {expenseCategories.map((cat) => (
-                                <option key={cat.id} value={cat.name}>
-                                  {cat.name}
-                                </option>
-                              ))}
-                            </select>
+                              width="100%"
+                              options={[
+                                ...(s.category &&
+                                !expenseCategories.some((cat) => cat.name === s.category)
+                                  ? [
+                                      {
+                                        value: s.category,
+                                        label: categories.find((c) => c.name === s.category)
+                                          ?.isArchived
+                                          ? `${s.category} (Diarsipkan)`
+                                          : s.category,
+                                      },
+                                    ]
+                                  : []),
+                                ...expenseCategories.map((cat) => ({
+                                  value: cat.name,
+                                  label: cat.name,
+                                })),
+                              ]}
+                            />
                           </div>
                           {splits.length > 2 && (
-                            <button
-                              type="button"
+                            <IconButton
+                              label={`Hapus pecahan ${idx + 1}`}
+                              variant="ghost"
+                              size="sm"
+                              icon={<TrashIcon className="w-4 h-4 text-[var(--color-text-error)]" />}
                               onClick={() => setSplits(splits.filter((_, i) => i !== idx))}
-                              aria-label={`Hapus pecahan ${idx + 1}`}
-                              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-[var(--destructive)] hover:bg-[var(--surface)]"
-                            >
-                              <TrashIcon className="w-4 h-4" />
-                            </button>
+                            />
                           )}
                         </div>
 
                         <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label htmlFor={`split-amt-${s.keyId}`} className="sr-only">
-                              Nominal Pecahan {idx + 1}
-                            </label>
-                            <input
-                              id={`split-amt-${s.keyId}`}
-                              type="text"
-                              inputMode="numeric"
-                              placeholder="Nominal"
-                              value={s.amountInput}
-                              onChange={(e) => {
-                                const next = [...splits];
-                                next[idx]!.amountInput = formatDigitsInput(e.target.value);
-                                setSplits(next);
-                              }}
-                              className="tabular-nums w-full rounded-[10px] bg-[var(--surface)] border border-[var(--control-border)] px-3 py-2 text-xs font-bold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)]"
-                            />
-                          </div>
-                          <div>
-                            <label htmlFor={`split-note-${s.keyId}`} className="sr-only">
-                              Catatan Pecahan {idx + 1}
-                            </label>
-                            <input
-                              id={`split-note-${s.keyId}`}
-                              type="text"
-                              placeholder="Catatan struk"
-                              value={s.note}
-                              onChange={(e) => {
-                                const next = [...splits];
-                                next[idx]!.note = e.target.value;
-                                setSplits(next);
-                              }}
-                              className="w-full rounded-[10px] bg-[var(--surface)] border border-[var(--control-border)] px-3 py-2 text-xs font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)]"
-                            />
-                          </div>
+                          <RupiahInput
+                            label={`Nominal Pecahan ${idx + 1}`}
+                            isLabelHidden
+                            size="sm"
+                            placeholder="Nominal"
+                            value={s.amountInput}
+                            onChange={(val) => {
+                              const next = [...splits];
+                              next[idx]!.amountInput = val;
+                              setSplits(next);
+                            }}
+                          />
+                          <TextInput
+                            label={`Catatan Pecahan ${idx + 1}`}
+                            isLabelHidden
+                            size="sm"
+                            placeholder="Catatan struk"
+                            value={s.note}
+                            onChange={(val) => {
+                              const next = [...splits];
+                              next[idx]!.note = val;
+                              setSplits(next);
+                            }}
+                            width="100%"
+                          />
                         </div>
                       </div>
                     ))}

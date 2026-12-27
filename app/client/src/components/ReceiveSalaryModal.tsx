@@ -1,10 +1,12 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Selector } from "@astryxdesign/core/Selector";
 import { api, ApiError, type DashboardDto } from "../lib/api";
-import { formatDigitsInput, formatRupiah, formatShortDate, parsePositiveInt } from "../lib/format";
+import { formatRupiah, formatShortDate, parsePositiveInt } from "../lib/format";
 import { usePrivacyMode } from "../lib/usePrivacyMode";
 import { budgetKeys, goalKeys } from "../lib/queryKeys";
-import { AlertIcon } from "./Icons";
+import { RupiahInput } from "./AstryxInputs";
 import { Badge, Button, ModalSheet } from "./UI";
 
 export function ReceiveSalaryModal({
@@ -38,15 +40,13 @@ export function ReceiveSalaryModal({
     return defaultBank?.id ?? liquidWallets[0]?.id ?? 1;
   }, [data.settings.defaultSalaryWalletId, liquidWallets]);
 
-  const [grossSalaryInput, setGrossSalaryInput] = useState(
-    data.settings.grossSalary.toLocaleString("id-ID"),
-  );
+  const [grossSalaryInput, setGrossSalaryInput] = useState(String(data.settings.grossSalary));
   const [selectedWalletId, setSelectedWalletId] = useState<number>(defaultWalletId);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (open) {
-      setGrossSalaryInput(data.settings.grossSalary.toLocaleString("id-ID"));
+      setGrossSalaryInput(String(data.settings.grossSalary));
       setSelectedWalletId(defaultWalletId);
       setError("");
     }
@@ -126,88 +126,61 @@ export function ReceiveSalaryModal({
           <Button
             type="submit"
             form={formId}
-            // Wait for the preview: until it loads we don't know the payroll deduction or whether
-            // this period was already received, so the amount on the button would be wrong.
             disabled={receiveMutation.isPending || !preview || preview.alreadyReceived}
-            className="flex-1 sm:flex-none"
+            isLoading={receiveMutation.isPending}
           >
-            {receiveMutation.isPending
-              ? "Menyimpan..."
-              : `Catat Terima Gaji (${formatRupiah(netSalary, isMasked)})`}
+            {`Catat Terima Gaji (${formatRupiah(netSalary, isMasked)})`}
           </Button>
         </div>
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="space-y-4">
         {(error || previewQuery.error) && (
-          <div className="flex items-center gap-2 rounded-[14px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]">
-            <AlertIcon className="h-4 w-4 shrink-0" />
-            <span>
-              {error ||
-                (previewQuery.error instanceof ApiError
-                  ? previewQuery.error.message
-                  : "Gagal memuat rincian gaji. Coba tutup lalu buka lagi.")}
-            </span>
-          </div>
+          <Banner
+            status="error"
+            title={
+              error ||
+              (previewQuery.error instanceof ApiError
+                ? previewQuery.error.message
+                : "Gagal memuat rincian gaji. Coba tutup lalu buka lagi.")
+            }
+            collapsible={false}
+          />
         )}
 
         {preview?.alreadyReceived && (
-          <div className="flex items-center gap-2 rounded-[14px] border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-xs font-semibold text-amber-800 dark:text-amber-200">
-            <AlertIcon className="h-4 w-4 shrink-0" />
-            <span>Gaji periode ini sudah pernah dicatat di sistem.</span>
-          </div>
+          <Banner
+            status="warning"
+            title="Gaji periode ini sudah pernah dicatat di sistem."
+            collapsible={false}
+          />
         )}
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="salary-gross"
-            className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-          >
-            Gaji Kotor (Rp)
-          </label>
-          <div className="relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-              Rp
-            </span>
-            <input
-              id="salary-gross"
-              inputMode="numeric"
-              value={grossSalaryInput}
-              onChange={(e) => setGrossSalaryInput(formatDigitsInput(e.target.value))}
-              className="tabular-nums w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] pl-11 pr-4 py-3 text-xl font-black text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono"
-              placeholder="10.000.000"
-            />
-          </div>
-          <p className="text-[11px] text-[var(--muted-foreground)]">
-            Bisa diubah bila ada tambahan bonus atau lembur pada slip gaji.
-          </p>
-        </div>
+        <RupiahInput
+          label="Gaji Kotor (Rp)"
+          value={grossSalaryInput}
+          onChange={setGrossSalaryInput}
+          placeholder="10.000.000"
+          description="Bisa diubah bila ada tambahan bonus atau lembur pada slip gaji."
+          size="lg"
+        />
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="salary-wallet"
-            className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]"
-          >
-            Dompet Penerima Gaji
-          </label>
-          <select
-            id="salary-wallet"
-            value={selectedWalletId}
-            onChange={(e) => setSelectedWalletId(Number(e.target.value))}
-            className="h-11 w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-          >
-            {liquidWallets.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name} ({w.role === "savings" ? "Tabungan" : "Harian"}) · Saldo:{" "}
-                {formatRupiah(w.balance, isMasked)}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Selector
+          label="Dompet Penerima Gaji"
+          value={String(selectedWalletId)}
+          onChange={(val) => {
+            if (val) setSelectedWalletId(Number(val));
+          }}
+          options={liquidWallets.map((w) => ({
+            value: String(w.id),
+            label: `${w.name} (${w.role === "savings" ? "Tabungan" : "Harian"}) · Saldo: ${formatRupiah(w.balance, isMasked)}`,
+          }))}
+          width="100%"
+        />
 
-        <div className="space-y-2 rounded-[16px] border border-dashed border-[var(--border)] bg-[var(--surface)] p-3.5">
+        <div className="space-y-2 rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] p-3.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Potongan Cicilan Kantor (Payroll)
             </span>
             <Badge tone={totalPayrollDue > 0 ? "highlight" : "soft"}>
@@ -216,40 +189,43 @@ export function ReceiveSalaryModal({
           </div>
 
           {preview?.payrollInstallments && preview.payrollInstallments.length > 0 ? (
-            <div className="divide-y divide-[var(--border)] pt-1 text-xs">
+            <div className="divide-y divide-[var(--color-border)] pt-1 text-xs">
               {preview.payrollInstallments.map((inst) => (
                 <div key={inst.id} className="flex items-center justify-between gap-2 py-2">
                   <div>
-                    <strong className="block text-[var(--foreground)]">{inst.accountName}</strong>
-                    <span className="text-[11px] text-[var(--muted-foreground)]">
+                    <strong className="block text-[var(--color-text-primary)]">
+                      {inst.accountName}
+                    </strong>
+                    <span className="text-[11px] text-[var(--color-text-secondary)]">
                       Jatuh tempo {formatShortDate(inst.dueDate)} · {inst.lender}
                     </span>
                   </div>
-                  <span className="tabular-nums font-bold text-[var(--destructive)] shrink-0">
+                  <span className="shrink-0 tabular-nums font-bold text-[var(--color-text-error)]">
                     -{formatRupiah(inst.plannedAmount, isMasked)}
                   </span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-xs text-[var(--muted-foreground)]">
+            <p className="text-xs text-[var(--color-text-secondary)]">
               Tidak ada cicilan utang kantor yang jatuh tempo pada siklus ini.
             </p>
           )}
         </div>
 
-        <div className="rounded-[16px] border border-dashed border-[var(--primary)]/50 bg-[var(--surface)] p-4 text-[var(--foreground)]">
+        <div className="rounded-[12px] border border-dashed border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)] p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--muted-foreground)]">
+            <span className="text-xs font-semibold text-[var(--color-text-secondary)]">
               Gaji Bersih Diterima (Net)
             </span>
             <Badge tone="soft">Masuk ke Kas</Badge>
           </div>
-          <p className="tabular-nums mt-1 text-2xl font-black text-[var(--foreground)]">
+          <p className="mt-1 tabular-nums font-mono text-2xl font-bold text-[var(--color-text-primary)]">
             {formatRupiah(netSalary, isMasked)}
           </p>
-          <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">
-            {formatRupiah(parsedGross, isMasked)} (Kotor) - {formatRupiah(totalPayrollDue, isMasked)} (Potongan Kantor)
+          <p className="mt-1 text-[11px] text-[var(--color-text-secondary)]">
+            {formatRupiah(parsedGross, isMasked)} (Kotor) -{" "}
+            {formatRupiah(totalPayrollDue, isMasked)} (Potongan Kantor)
           </p>
         </div>
       </form>

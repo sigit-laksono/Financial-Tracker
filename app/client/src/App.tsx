@@ -1,5 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AppShell } from "@astryxdesign/core/AppShell";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button as AstryxButton } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
+import { Theme } from "@astryxdesign/core/theme";
+import { defaultThemeSlug, themes } from "../../astryx-themes";
 import type { CycleMode, DebtDirection, DebtKind } from "../../shared/src/types";
 import { api, ApiError, type DashboardDto, type TransactionDto, type WalletDto } from "./lib/api";
 import { currentPeriodForCycle } from "./lib/format";
@@ -17,7 +24,6 @@ import {
   OverviewIcon,
   PlusIcon,
   SettingsIcon,
-  SidebarToggleIcon,
   SunIcon,
   TransactionsIcon,
   WalletIcon,
@@ -29,7 +35,7 @@ import { ReceiveSalaryModal } from "./components/ReceiveSalaryModal";
 import { ReconcileModal } from "./components/ReconcileModal";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { SplitPayModal, type SplitPayTarget } from "./components/SplitPayModal";
-import { Button, ErrorBoundary, ModalSheet, StateView, Toast } from "./components/UI";
+import { Badge, Button, ErrorBoundary, ModalSheet, StateView, Toast } from "./components/UI";
 import { OverviewPage } from "./pages/OverviewPage";
 import type { ThemePref } from "./pages/SettingsPage";
 import { INITIAL_TRANSACTION_FILTERS, type TransactionFiltersState } from "./lib/filters";
@@ -67,6 +73,7 @@ function applyThemeClass(pref: ThemePref): void {
     pref === "dark" ||
     (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", isDark);
+  document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
 }
 
 export function App() {
@@ -76,7 +83,6 @@ export function App() {
   const [cycle, setCycle] = useState<CycleMode>("gajian");
   const [period, setPeriod] = useState<string>(() => currentPeriodForCycle("gajian"));
   const [txFilters, setTxFilters] = useState<TransactionFiltersState>(INITIAL_TRANSACTION_FILTERS);
-  const [railCollapsed, setRailCollapsed] = useState(false);
   const [theme, setTheme] = useState<ThemePref>(() => {
     const saved = localStorage.getItem("ft-theme");
     return saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
@@ -153,7 +159,6 @@ export function App() {
       });
       await queryClient.invalidateQueries({ queryKey: ["auth-status"] });
     } catch {
-      // The session cookie is still valid if the request failed; say so instead of looking locked.
       showToast("Gagal mengunci sesi. Periksa koneksi lalu coba lagi.");
     } finally {
       setLockPending(false);
@@ -285,7 +290,7 @@ export function App() {
         return;
       }
 
-      if (document.querySelector('[role="dialog"]')) return;
+      if (document.querySelector('[role="dialog"], dialog[open]')) return;
       if (!isAuthenticated || !dashboardQuery.data) return;
 
       e.preventDefault();
@@ -324,55 +329,6 @@ export function App() {
     setAddDebtOpen(true);
   };
 
-  if (authQuery.isPending) {
-    return (
-      <main className="mx-auto max-w-md p-6">
-        <StateView
-          kind="loading"
-          title="Memeriksa sesi..."
-          description="Menghubungkan ke server Financial Tracker."
-        />
-      </main>
-    );
-  }
-
-  if (authQuery.error) {
-    return (
-      <main className="mx-auto max-w-md p-6">
-        <StateView
-          kind="error"
-          title="Server tidak terjangkau"
-          description="Pastikan server backend berjalan dan coba muat ulang."
-          actionLabel="Coba Lagi"
-          onAction={() => authQuery.refetch()}
-        />
-      </main>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return (
-      <LockScreen
-        mode={pinConfigured ? "unlock" : "setup"}
-        onUnlocked={async () => {
-          syncedCyclesRef.current.clear();
-          await queryClient.invalidateQueries();
-        }}
-      />
-    );
-  }
-
-  const navItems: Array<{ id: TabId; label: string; shortLabel: string; icon: ReactNode }> = [
-    { id: "overview", label: "Ringkasan", shortLabel: "Home", icon: <OverviewIcon /> },
-    { id: "wallets", label: "Dompet", shortLabel: "Dompet", icon: <WalletIcon /> },
-    { id: "transactions", label: "Transaksi", shortLabel: "Transaksi", icon: <TransactionsIcon /> },
-    { id: "budget", label: "Anggaran", shortLabel: "Anggaran", icon: <BudgetIcon /> },
-    { id: "goals", label: "Target & Goals", shortLabel: "Goals", icon: <GoalsIcon /> },
-    { id: "assets", label: "Aset & Net Worth", shortLabel: "Aset", icon: <AssetIcon /> },
-    { id: "debts", label: "Kartu & Utang", shortLabel: "Kartu", icon: <CardDebtIcon /> },
-    { id: "settings", label: "Pengaturan", shortLabel: "Atur", icon: <SettingsIcon /> },
-  ];
-
   const nextCycleTheme = (): ThemePref => {
     if (theme === "light") return "dark";
     if (theme === "dark") return "system";
@@ -393,6 +349,54 @@ export function App() {
       : theme === "dark"
         ? "Tema: Gelap"
         : "Tema: Terang";
+
+  const renderWithTheme = (content: ReactNode) => (
+    <Theme theme={themes[defaultThemeSlug]} mode={theme}>
+      {content}
+    </Theme>
+  );
+
+  if (authQuery.isPending) {
+    return renderWithTheme(
+      <AppShell variant="wash" height="fill" contentPadding={6}>
+        <div className="mx-auto max-w-md pt-10">
+          <StateView
+            kind="loading"
+            title="Memeriksa sesi..."
+            description="Menghubungkan ke server Financial Tracker."
+          />
+        </div>
+      </AppShell>,
+    );
+  }
+
+  if (authQuery.error) {
+    return renderWithTheme(
+      <AppShell variant="wash" height="fill" contentPadding={6}>
+        <div className="mx-auto max-w-md pt-10">
+          <StateView
+            kind="error"
+            title="Server tidak terjangkau"
+            description="Pastikan server backend berjalan dan coba muat ulang."
+            actionLabel="Coba Lagi"
+            onAction={() => authQuery.refetch()}
+          />
+        </div>
+      </AppShell>,
+    );
+  }
+
+  if (!isAuthenticated) {
+    return renderWithTheme(
+      <LockScreen
+        mode={pinConfigured ? "unlock" : "setup"}
+        onUnlocked={async () => {
+          syncedCyclesRef.current.clear();
+          await queryClient.invalidateQueries();
+        }}
+      />,
+    );
+  }
 
   const tabSuspenseFallback = (
     <StateView kind="loading" title="Memuat halaman..." description="Menyiapkan tampilan tab." />
@@ -432,7 +436,6 @@ export function App() {
   } as unknown as DashboardDto;
 
   const renderTabContent = () => {
-    // 1. Debts (independent query)
     if (tab === "debts") {
       if (debtsQuery.isPending) {
         return (
@@ -472,7 +475,6 @@ export function App() {
       );
     }
 
-    // 2. Wallets (independent)
     if (tab === "wallets") {
       return (
         <Suspense fallback={tabSuspenseFallback}>
@@ -481,7 +483,6 @@ export function App() {
       );
     }
 
-    // 3. Budget (cycle-synced)
     if (tab === "budget") {
       return (
         <Suspense fallback={tabSuspenseFallback}>
@@ -490,7 +491,6 @@ export function App() {
       );
     }
 
-    // 4. Goals (independent)
     if (tab === "goals") {
       return (
         <Suspense fallback={tabSuspenseFallback}>
@@ -499,7 +499,6 @@ export function App() {
       );
     }
 
-    // 5. Assets (independent)
     if (tab === "assets") {
       return (
         <Suspense fallback={tabSuspenseFallback}>
@@ -508,23 +507,26 @@ export function App() {
       );
     }
 
-    // 6. Settings (semi-independent: uses dashboardQuery if available, has safe fallback & retry banner)
     if (tab === "settings") {
       return (
         <Suspense fallback={tabSuspenseFallback}>
           {dashboardQuery.error && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[var(--destructive)]/40 bg-[var(--surface)] p-3 text-xs text-[var(--destructive)]">
-              <span>
-                Data keuangan terkini gagal dimuat dari server. Menu keamanan, tema, dan ekspor
-                tetap dapat digunakan.
-              </span>
-              <Button
-                variant="secondary"
-                onClick={() => dashboardQuery.refetch()}
-                className="min-h-[36px] text-xs px-3"
-              >
-                Coba Lagi
-              </Button>
+            <div className="mb-4">
+              <Banner
+                status="error"
+                title="Data keuangan terkini gagal dimuat"
+                description="Menu keamanan, tema, dan ekspor tetap dapat digunakan."
+                collapsible={false}
+                endContent={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => dashboardQuery.refetch()}
+                  >
+                    Coba Lagi
+                  </Button>
+                }
+              />
             </div>
           )}
           <SettingsPage
@@ -549,7 +551,6 @@ export function App() {
       );
     }
 
-    // 7. Overview & Transactions (require dashboardQuery)
     if (dashboardQuery.isPending) {
       return (
         <StateView
@@ -600,7 +601,6 @@ export function App() {
       );
     }
 
-    // tab === "transactions"
     return (
       <Suspense fallback={tabSuspenseFallback}>
         <TransactionsPage
@@ -630,259 +630,248 @@ export function App() {
     );
   };
 
-  return (
-    <div className="min-h-[100dvh] bg-[var(--background)] text-[var(--foreground)] lg:flex">
-      {/* Desktop Left Navigation Rail */}
-      <aside
-        aria-label="Navigasi utama"
-        className={`hidden lg:flex lg:flex-col lg:shrink-0 lg:border-r lg:border-[var(--border)] lg:bg-[var(--card)] lg:p-3 lg:sticky lg:top-0 lg:h-[100dvh] transition-[width] duration-150 ${
-          railCollapsed ? "lg:w-[76px]" : "lg:w-[236px]"
-        }`}
-      >
-        <div className="flex items-center justify-between gap-2 px-1 py-2">
-          {!railCollapsed && (
-            <span className="text-base font-extrabold tracking-tight text-[var(--foreground)]">
-              Financial Tracker
-            </span>
-          )}
-          <button
-            type="button"
-            aria-expanded={!railCollapsed}
-            aria-label={railCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
-            onClick={() => setRailCollapsed((v) => !v)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-          >
-            <SidebarToggleIcon className="w-5 h-5" />
-          </button>
-        </div>
+  const primaryNavItems: Array<{ id: TabId; label: string; icon: ReactNode }> = [
+    { id: "overview", label: "Ringkasan", icon: <OverviewIcon className="w-4 h-4" /> },
+    { id: "wallets", label: "Dompet", icon: <WalletIcon className="w-4 h-4" /> },
+    { id: "transactions", label: "Transaksi", icon: <TransactionsIcon className="w-4 h-4" /> },
+  ];
 
-        <div className="my-3">
-          <Button
-            onClick={() => openQuickAdd("expense")}
-            aria-label="Catat transaksi baru (pintasan N)"
-            className={`${railCollapsed ? "w-11 px-0" : "w-full justify-between px-3.5"} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--card)]`}
-          >
-            <span className="inline-flex items-center gap-2">
-              <PlusIcon className="w-5 h-5 shrink-0" />
-              {!railCollapsed && <span>Catat Transaksi</span>}
-            </span>
-            {!railCollapsed && (
-              <kbd className="rounded border border-white/30 bg-white/15 px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none">
-                N
-              </kbd>
-            )}
-          </Button>
-        </div>
+  const planningNavItems: Array<{ id: TabId; label: string; icon: ReactNode }> = [
+    { id: "budget", label: "Anggaran", icon: <BudgetIcon className="w-4 h-4" /> },
+    { id: "goals", label: "Target & Goals", icon: <GoalsIcon className="w-4 h-4" /> },
+  ];
 
-        <nav className="flex-1 space-y-1">
-          {navItems.map((item) => {
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                aria-current={active ? "page" : undefined}
-                aria-label={railCollapsed ? item.label : undefined}
-                title={railCollapsed ? item.label : undefined}
-                className={`flex min-h-[44px] w-full items-center gap-3 rounded-[10px] px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
-                  active
-                    ? "bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                    : "text-[var(--foreground)] hover:bg-[var(--surface)]"
-                } ${railCollapsed ? "justify-center px-0" : ""}`}
-              >
-                <span className="shrink-0">{item.icon}</span>
-                {!railCollapsed && <span className="truncate">{item.label}</span>}
-              </button>
-            );
-          })}
-        </nav>
+  const portfolioNavItems: Array<{ id: TabId; label: string; icon: ReactNode }> = [
+    { id: "assets", label: "Aset & Net Worth", icon: <AssetIcon className="w-4 h-4" /> },
+    { id: "debts", label: "Kartu & Utang", icon: <CardDebtIcon className="w-4 h-4" /> },
+  ];
 
-        <div className="space-y-1 border-t border-[var(--border)] pt-3">
-          <button
-            type="button"
+  const sideNav = (
+    <SideNav
+      aria-label="Navigasi utama"
+      collapsible
+      header={
+        <SideNavHeading
+          heading="Financial Tracker"
+          subheading="Pencatat Keuangan"
+        />
+      }
+      topContent={
+        <AstryxButton
+          label="Catat Transaksi"
+          variant="primary"
+          size="md"
+          width="100%"
+          icon={<PlusIcon className="w-4 h-4" />}
+          endContent={
+            <kbd className="rounded border border-current/25 px-1.5 py-0.5 font-mono text-[10px] leading-none opacity-80">
+              N
+            </kbd>
+          }
+          onClick={() => openQuickAdd("expense")}
+        />
+      }
+      footer={
+        <SideNavSection title="Pengaturan" isHeaderHidden>
+          <SideNavItem
+            label="Pengaturan"
+            icon={<SettingsIcon className="w-4 h-4" />}
+            isSelected={tab === "settings"}
+            onClick={() => setTab("settings")}
+            endContent={!pinConfigured ? <Badge tone="highlight">PIN</Badge> : undefined}
+          />
+          <SideNavItem
+            label={isMasked ? "Buka Nominal" : "Sembunyikan Nominal"}
+            icon={isMasked ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
             onClick={togglePrivacy}
-            aria-label={isMasked ? "Tampilkan nominal" : "Sembunyikan nominal"}
-            className={`flex min-h-[44px] w-full items-center gap-3 rounded-[10px] px-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
-              railCollapsed ? "justify-center px-0" : ""
-            }`}
-          >
-            {isMasked ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
-            {!railCollapsed && <span>{isMasked ? "Buka Nominal" : "Sembunyikan Nominal"}</span>}
-          </button>
-
-          <button
-            type="button"
+          />
+          <SideNavItem
+            label={themeLabel}
+            icon={isDarkActive ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
             onClick={() => setTheme(nextCycleTheme())}
-            aria-label={themeLabel}
-            title={themeLabel}
-            className={`flex min-h-[44px] w-full items-center gap-3 rounded-[10px] px-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${
-              railCollapsed ? "justify-center px-0" : ""
-            }`}
-          >
-            <span className="shrink-0">
-              {isDarkActive ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}
-            </span>
-            {!railCollapsed && <span className="truncate text-left">{themeLabel}</span>}
-          </button>
-
+          />
           {pinConfigured && (
-            <button
-              type="button"
+            <SideNavItem
+              label="Kunci Sesi"
+              icon={<LockIcon className="w-4 h-4" />}
+              isDisabled={lockPending}
               onClick={lockSession}
-              disabled={lockPending}
-              aria-label="Kunci aplikasi"
-              className={`flex min-h-[44px] w-full items-center gap-3 rounded-[10px] px-3 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] disabled:opacity-45 ${
-                railCollapsed ? "justify-center px-0" : ""
-              }`}
-            >
-              <LockIcon className="w-5 h-5" />
-              {!railCollapsed && <span>Kunci Sesi</span>}
-            </button>
+            />
           )}
-        </div>
-      </aside>
+        </SideNavSection>
+      }
+    >
+      <SideNavSection title="Utama">
+        {primaryNavItems.map((item) => (
+          <SideNavItem
+            key={item.id}
+            label={item.label}
+            icon={item.icon}
+            isSelected={tab === item.id}
+            onClick={() => setTab(item.id)}
+          />
+        ))}
+      </SideNavSection>
 
-      {/* Main Content Container */}
-      <div className="flex-1 min-w-0">
+      <SideNavSection title="Perencanaan">
+        {planningNavItems.map((item) => (
+          <SideNavItem
+            key={item.id}
+            label={item.label}
+            icon={item.icon}
+            isSelected={tab === item.id}
+            onClick={() => setTab(item.id)}
+          />
+        ))}
+      </SideNavSection>
+
+      <SideNavSection title="Portofolio & Utang">
+        {portfolioNavItems.map((item) => (
+          <SideNavItem
+            key={item.id}
+            label={item.label}
+            icon={item.icon}
+            isSelected={tab === item.id}
+            onClick={() => setTab(item.id)}
+          />
+        ))}
+      </SideNavSection>
+    </SideNav>
+  );
+
+  return renderWithTheme(
+    <>
+      <AppShell
+        variant="elevated"
+        height="fill"
+        contentPadding={0}
+        sideNav={sideNav}
+        mobileNav={false}
+      >
         {/* Compact Mobile Top Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--background)] px-4 py-2.5 lg:hidden">
-          <span className="text-base font-extrabold tracking-tight text-[var(--foreground)]">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-background-card)] px-4 py-2.5 lg:hidden">
+          <span className="text-base font-bold tracking-tight text-[var(--color-text-primary)]">
             Financial Tracker
           </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
+          <div className="flex items-center gap-1">
+            <IconButton
+              label={isMasked ? "Tampilkan nominal" : "Sembunyikan nominal"}
+              variant="ghost"
+              size="md"
+              icon={isMasked ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
               onClick={togglePrivacy}
-              aria-label={isMasked ? "Tampilkan nominal" : "Sembunyikan nominal"}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--control-border)] bg-[var(--card)]"
-            >
-              {isMasked ? <EyeOffIcon className="w-5 h-5" /> : <EyeIcon className="w-5 h-5" />}
-            </button>
-            <button
-              type="button"
+            />
+            <IconButton
+              label={themeLabel}
+              variant="ghost"
+              size="md"
+              icon={isDarkActive ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}
               onClick={() => setTheme(nextCycleTheme())}
-              aria-label={themeLabel}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--control-border)] bg-[var(--card)]"
-            >
-              {isDarkActive ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}
-            </button>
+            />
             {pinConfigured && (
-              <button
-                type="button"
+              <IconButton
+                label="Kunci aplikasi"
+                variant="ghost"
+                size="md"
+                isDisabled={lockPending}
+                icon={<LockIcon className="w-5 h-5" />}
                 onClick={lockSession}
-                disabled={lockPending}
-                aria-label="Kunci aplikasi"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--control-border)] bg-[var(--card)] disabled:opacity-45"
-              >
-                <LockIcon className="w-5 h-5" />
-              </button>
+              />
             )}
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1040px] px-4 pt-4 safe-bottom-pad sm:px-6 sm:pt-6">
+        <div className="mx-auto w-full max-w-[1080px] px-4 pt-4 safe-bottom-pad sm:px-6 sm:pt-6">
           {!pinConfigured && !pinBannerDismissed && tab === "overview" && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--border)] bg-[var(--card)] py-2.5 px-3.5 text-xs">
-              <span className="text-[var(--foreground)]">
-                PIN keamanan belum aktif. Aktifkan jika aplikasi diakses dari jaringan publik.
-              </span>
-              <div className="flex items-center gap-2 ml-auto">
-                <Button
-                  variant="secondary"
-                  onClick={() => setTab("settings")}
-                  className="min-h-[40px] px-3 py-1.5 text-xs"
-                >
-                  Atur PIN
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPinBannerDismissed(true);
-                    try {
-                      localStorage.setItem("ft-pin-banner-dismissed", "true");
-                    } catch {
-                      // Ignore storage errors
-                    }
-                  }}
-                  className="min-h-[40px] px-2 text-xs font-semibold text-[var(--muted-foreground)] hover:underline"
-                >
-                  Nanti
-                </button>
-              </div>
+            <div className="mb-4">
+              <Banner
+                status="warning"
+                title="PIN keamanan belum aktif"
+                description="Aktifkan PIN jika aplikasi diakses dari jaringan publik."
+                collapsible={false}
+                isDismissable
+                dismissLabel="Tutup pengingat PIN"
+                onDismiss={() => {
+                  setPinBannerDismissed(true);
+                  try {
+                    localStorage.setItem("ft-pin-banner-dismissed", "true");
+                  } catch {
+                    // Ignore storage errors
+                  }
+                }}
+                endContent={
+                  <Button variant="secondary" size="sm" onClick={() => setTab("settings")}>
+                    Atur PIN
+                  </Button>
+                }
+              />
             </div>
           )}
 
           <ErrorBoundary key={tab}>{renderTabContent()}</ErrorBoundary>
-        </main>
-      </div>
+        </div>
+      </AppShell>
 
       {/* Mobile Bottom Navigation Bar + Center Quick-Add FAB */}
       <nav
         aria-label="Navigasi bawah"
         style={{ boxShadow: "var(--elevation-float)" }}
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--card)] px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-background-card)] px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] lg:hidden"
       >
         <div className="mx-auto grid max-w-lg grid-cols-5 items-center gap-1">
-          {/* 1. Ringkasan */}
           <button
             type="button"
             onClick={() => setTab("overview")}
             aria-current={tab === "overview" ? "page" : undefined}
             className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold transition-colors ${
               tab === "overview"
-                ? "bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                ? "bg-[var(--color-accent-muted)] text-[var(--color-text-primary)] font-bold"
+                : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
             }`}
           >
             <OverviewIcon className="w-5 h-5" />
             <span>Home</span>
           </button>
 
-          {/* 2. Transaksi */}
           <button
             type="button"
             onClick={() => setTab("transactions")}
             aria-current={tab === "transactions" ? "page" : undefined}
             className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold transition-colors ${
               tab === "transactions"
-                ? "bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                ? "bg-[var(--color-accent-muted)] text-[var(--color-text-primary)] font-bold"
+                : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
             }`}
           >
             <TransactionsIcon className="w-5 h-5" />
             <span>Transaksi</span>
           </button>
 
-          {/* 3. Center Quick-Add FAB */}
           <div className="flex justify-center">
-            <button
-              type="button"
+            <IconButton
+              label="Catat transaksi baru"
+              variant="primary"
+              size="lg"
+              elevation="med"
+              icon={<PlusIcon className="w-5 h-5" />}
               onClick={() => openQuickAdd("expense")}
-              aria-label="Catat transaksi baru"
-              style={{ boxShadow: "var(--elevation-float)" }}
-              className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)] hover:bg-[var(--primary-solid-hover)] active:scale-95 transition-transform"
-            >
-              <PlusIcon className="w-6 h-6" />
-            </button>
+            />
           </div>
 
-          {/* 4. Dompet */}
           <button
             type="button"
             onClick={() => setTab("wallets")}
             aria-current={tab === "wallets" ? "page" : undefined}
             className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold transition-colors ${
               tab === "wallets"
-                ? "bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                ? "bg-[var(--color-accent-muted)] text-[var(--color-text-primary)] font-bold"
+                : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
             }`}
           >
             <WalletIcon className="w-5 h-5" />
             <span>Dompet</span>
           </button>
 
-          {/* 5. Menu Fitur Lainnya */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
@@ -892,10 +881,10 @@ export function App() {
                 : "Buka menu fitur lainnya"
             }
             aria-expanded={mobileMenuOpen}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold transition-colors relative ${
+            className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold transition-colors ${
               ["budget", "goals", "assets", "debts", "settings"].includes(tab)
-                ? "bg-[var(--soft)] text-[var(--soft-foreground)] font-bold border border-[var(--primary)]/35"
-                : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                ? "bg-[var(--color-accent-muted)] text-[var(--color-text-primary)] font-bold"
+                : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
             }`}
           >
             <MenuIcon className="w-5 h-5" />
@@ -903,7 +892,7 @@ export function App() {
             {!pinConfigured && (
               <span
                 aria-hidden="true"
-                className="absolute top-1.5 right-3 h-2 w-2 rounded-full bg-[var(--highlight)] ring-2 ring-[var(--card)]"
+                className="absolute top-1.5 right-3 h-2 w-2 rounded-full bg-[var(--color-warning)] ring-2 ring-[var(--color-background-card)]"
               />
             )}
           </button>
@@ -919,109 +908,78 @@ export function App() {
       >
         <div className="space-y-4 py-1">
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)] mb-2">
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Perencanaan Keuangan
             </h3>
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setTab("budget");
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex h-full min-h-[76px] items-center gap-2.5 p-3 rounded-[12px] border text-left transition-all ${
-                  tab === "budget"
-                    ? "border-[var(--primary)] bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                    : "border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface)] text-[var(--foreground)]"
-                }`}
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--surface)] text-[var(--primary)]">
-                  <BudgetIcon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-bold">Anggaran</div>
-                  <div className="text-[11px] text-[var(--muted-foreground)]">
-                    Pagu Anggaran Bulanan
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setTab("goals");
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex h-full min-h-[76px] items-center gap-2.5 p-3 rounded-[12px] border text-left transition-all ${
-                  tab === "goals"
-                    ? "border-[var(--primary)] bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                    : "border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface)] text-[var(--foreground)]"
-                }`}
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--surface)] text-[var(--primary)]">
-                  <GoalsIcon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-bold">Target & Goals</div>
-                  <div className="text-[11px] text-[var(--muted-foreground)]">Dana Darurat</div>
-                </div>
-              </button>
+              {planningNavItems.map((item) => {
+                const isSelected = tab === item.id;
+                const desc =
+                  item.id === "budget" ? "Pagu Anggaran Bulanan" : "Dana Darurat & Target";
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setTab(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`flex h-full min-h-[76px] items-center gap-2.5 rounded-[12px] border p-3 text-left transition-colors ${
+                      isSelected
+                        ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)] font-bold text-[var(--color-text-primary)]"
+                        : "border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--color-background-muted)]"
+                    }`}
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--color-background-muted)] text-[var(--color-text-primary)]">
+                      {item.icon}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold">{item.label}</div>
+                      <div className="text-[11px] text-[var(--color-text-secondary)]">{desc}</div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)] mb-2">
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Portofolio & Kewajiban
             </h3>
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setTab("assets");
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex h-full min-h-[76px] items-center gap-2.5 p-3 rounded-[12px] border text-left transition-all ${
-                  tab === "assets"
-                    ? "border-[var(--primary)] bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                    : "border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface)] text-[var(--foreground)]"
-                }`}
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--surface)] text-[var(--primary)]">
-                  <AssetIcon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-bold">Aset & Net Worth</div>
-                  <div className="text-[11px] text-[var(--muted-foreground)]">Kekayaan Bersih</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setTab("debts");
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex h-full min-h-[76px] items-center gap-2.5 p-3 rounded-[12px] border text-left transition-all ${
-                  tab === "debts"
-                    ? "border-[var(--primary)] bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                    : "border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface)] text-[var(--foreground)]"
-                }`}
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--surface)] text-[var(--primary)]">
-                  <CardDebtIcon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-bold">Kartu & Utang</div>
-                  <div className="text-[11px] text-[var(--muted-foreground)]">
-                    Multi-CC & Cicilan
-                  </div>
-                </div>
-              </button>
+              {portfolioNavItems.map((item) => {
+                const isSelected = tab === item.id;
+                const desc = item.id === "assets" ? "Kekayaan Bersih" : "Multi-CC & Cicilan";
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setTab(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`flex h-full min-h-[76px] items-center gap-2.5 rounded-[12px] border p-3 text-left transition-colors ${
+                      isSelected
+                        ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)] font-bold text-[var(--color-text-primary)]"
+                        : "border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--color-background-muted)]"
+                    }`}
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--color-background-muted)] text-[var(--color-text-primary)]">
+                      {item.icon}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold">{item.label}</div>
+                      <div className="text-[11px] text-[var(--color-text-secondary)]">{desc}</div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)] mb-2">
+            <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--color-text-secondary)]">
               Sistem
             </h3>
             <button
@@ -1030,25 +988,21 @@ export function App() {
                 setTab("settings");
                 setMobileMenuOpen(false);
               }}
-              className={`w-full h-full min-h-[76px] flex items-center gap-3 p-3 rounded-[12px] border text-left transition-all ${
+              className={`flex h-full min-h-[76px] w-full items-center gap-3 rounded-[12px] border p-3 text-left transition-colors ${
                 tab === "settings"
-                  ? "border-[var(--primary)] bg-[var(--soft)] text-[var(--soft-foreground)] font-bold"
-                  : "border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface)] text-[var(--foreground)]"
+                  ? "border-[var(--color-accent)] bg-[var(--color-accent-muted)] font-bold text-[var(--color-text-primary)]"
+                  : "border-[var(--color-border)] bg-[var(--color-background-card)] text-[var(--color-text-primary)] hover:bg-[var(--color-background-muted)]"
               }`}
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--surface)] text-[var(--primary)]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[var(--color-background-muted)] text-[var(--color-text-primary)]">
                 <SettingsIcon className="w-5 h-5" />
               </div>
-              <div className="flex-1 min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold">Pengaturan Aplikasi</span>
-                  {!pinConfigured && (
-                    <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70">
-                      PIN nonaktif
-                    </span>
-                  )}
+                  <span className="text-sm font-semibold">Pengaturan Aplikasi</span>
+                  {!pinConfigured && <Badge tone="highlight">PIN nonaktif</Badge>}
                 </div>
-                <div className="text-[11px] text-[var(--muted-foreground)]">
+                <div className="text-[11px] text-[var(--color-text-secondary)]">
                   Keamanan PIN, tagihan rutin, siklus gajian, cadangan data
                 </div>
               </div>
@@ -1129,6 +1083,6 @@ export function App() {
       />
 
       <Toast message={toast} />
-    </div>
+    </>,
   );
 }

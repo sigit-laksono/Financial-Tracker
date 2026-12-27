@@ -1,5 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { RupiahInput } from "./AstryxInputs";
 import type {
   AccountGroup,
   WalletProvider,
@@ -8,7 +14,6 @@ import type {
 } from "../../../shared/src/types";
 import { api, ApiError, type WalletDto } from "../lib/api";
 import {
-  formatDigitsInput,
   formatRupiah,
   formatSignedDigitsInput,
   parsePositiveInt,
@@ -144,26 +149,6 @@ function CheckIcon({ className }: { className?: string }) {
       strokeLinejoin="round"
     >
       <polyline points="20 6 9 17 4 12" />
-    </svg>
-  );
-}
-
-function SearchIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
     </svg>
   );
 }
@@ -570,8 +555,6 @@ export function WalletFormModal({
   };
 
   const isCreditOrPaylater = uiType === "credit_card" || uiType === "paylater";
-  const inputClass =
-    "w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all";
   const labelClass =
     "block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]";
 
@@ -719,14 +702,16 @@ export function WalletFormModal({
 
             {providerDropdownOpen && (
               <div className="absolute left-0 right-0 top-full z-40 mt-1.5 rounded-[18px] border border-[var(--control-border)] bg-[var(--card)] shadow-2xl p-2 space-y-2">
-                <div className="flex items-center gap-2 px-3 py-2 border border-[var(--primary)] ring-1 ring-[var(--primary)]/30 rounded-[12px] bg-[var(--surface)]">
-                  <SearchIcon className="w-4 h-4 text-[var(--muted-foreground)]" />
-                  <input
-                    type="text"
+                <div className="px-1">
+                  <TextInput
+                    type="search"
+                    label="Cari penyedia"
+                    isLabelHidden
                     value={providerSearch}
-                    onChange={(e) => setProviderSearch(e.target.value)}
+                    onChange={setProviderSearch}
                     placeholder="Cari penyedia..."
-                    className="min-h-0 w-full bg-transparent text-sm font-medium outline-none text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]"
+                    size="sm"
+                    width="100%"
                   />
                 </div>
 
@@ -762,63 +747,49 @@ export function WalletFormModal({
         )}
 
         {/* 3. NAMA DOMPET */}
-        <div className="space-y-1.5">
-          <label htmlFor="wallet-name-input" className={labelClass}>
-            NAMA
-          </label>
-          <input
-            id="wallet-name-input"
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={
-              uiType === "bank"
-                ? "Contoh: BCA"
-                : uiType === "ewallet"
-                  ? "Contoh: GoPay"
-                  : isCreditOrPaylater
-                    ? "Contoh: BCA Card"
-                    : "Contoh: Tunai"
-            }
-            className={inputClass}
-          />
-        </div>
+        <TextInput
+          label="NAMA"
+          value={name}
+          onChange={setName}
+          isRequired
+          width="100%"
+          placeholder={
+            uiType === "bank"
+              ? "Contoh: BCA"
+              : uiType === "ewallet"
+                ? "Contoh: GoPay"
+                : isCreditOrPaylater
+                  ? "Contoh: BCA Card"
+                  : "Contoh: Tunai"
+          }
+        />
 
         {/* 4. NOMOR REKENING (OPSIONAL) - For Bank & E-Wallet */}
         {(uiType === "bank" || uiType === "ewallet") && (
-          <div className="space-y-1.5">
-            <label htmlFor="wallet-account-number" className={labelClass}>
-              NOMOR REKENING (OPSIONAL)
-            </label>
-            <input
-              id="wallet-account-number"
-              type="text"
-              value={accountNumber}
-              onChange={(e) => setAccountNumber(e.target.value)}
-              placeholder={uiType === "ewallet" ? "No. HP / Rekening" : "No. Rekening"}
-              className={`${inputClass} font-mono`}
-            />
-          </div>
+          <TextInput
+            label="NOMOR REKENING (OPSIONAL)"
+            value={accountNumber}
+            onChange={setAccountNumber}
+            placeholder={uiType === "ewallet" ? "No. HP / Rekening" : "No. Rekening"}
+            width="100%"
+          />
         )}
 
         {/* 5. PERAN DOMPET & SALDO - For Bank, E-Wallet, Tunai */}
         {!isCreditOrPaylater && (
           <>
-            <div className="space-y-1.5">
-              <label htmlFor="wallet-role-select" className={labelClass}>
-                PERAN DOMPET
-              </label>
-              <select
-                id="wallet-role-select"
-                value={role}
-                onChange={(e) => setRole(e.target.value as "spending" | "savings")}
-                className="min-h-[44px] w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all"
-              >
-                <option value="spending">Kas Harian</option>
-                <option value="savings">Tabungan (tidak dihitung siap pakai)</option>
-              </select>
-            </div>
+            <Selector
+              label="PERAN DOMPET"
+              value={role}
+              onChange={(val) => {
+                if (val) setRole(val as "spending" | "savings");
+              }}
+              width="100%"
+              options={[
+                { value: "spending", label: "Kas Harian" },
+                { value: "savings", label: "Tabungan (tidak dihitung siap pakai)" },
+              ]}
+            />
 
             {isEditing && wallet && (
               <div className="rounded-[14px] border border-dashed border-[var(--border)] bg-[var(--surface)] p-3.5 space-y-2">
@@ -877,26 +848,14 @@ export function WalletFormModal({
                     </button>
                   )}
                 </div>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                    Rp
-                  </span>
-                  <input
-                    id="wallet-balance-input"
-                    type="text"
-                    inputMode={isEditing ? "text" : "numeric"}
-                    value={balance}
-                    onChange={(e) =>
-                      setBalance(
-                        isEditing
-                          ? formatSignedDigitsInput(e.target.value)
-                          : formatDigitsInput(e.target.value),
-                      )
-                    }
-                    placeholder="0"
-                    className="w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] pl-11 pr-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono"
-                  />
-                </div>
+                <RupiahInput
+                  label={isEditing ? "SALDO AWAL" : "SALDO SAAT INI"}
+                  isLabelHidden
+                  value={balance}
+                  onChange={setBalance}
+                  allowNegative={isEditing}
+                  placeholder="0"
+                />
                 {isEditing && wallet && (
                   <p className="text-[11px] text-[var(--destructive)]">
                     Saldo sekarang ikut berubah jadi{" "}
@@ -917,25 +876,12 @@ export function WalletFormModal({
         {/* 6. CREDIT LIMIT & PEMAKAIAN - For Kartu Kredit & PayLater */}
         {isCreditOrPaylater && (
           <>
-            <div className="space-y-1.5">
-              <label htmlFor="wallet-credit-limit" className={labelClass}>
-                {uiType === "paylater" ? "LIMIT PAYLATER" : "LIMIT"}
-              </label>
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                  Rp
-                </span>
-                <input
-                  id="wallet-credit-limit"
-                  type="text"
-                  inputMode="numeric"
-                  value={creditLimit}
-                  onChange={(e) => setCreditLimit(formatDigitsInput(e.target.value))}
-                  placeholder="0"
-                  className="w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] pl-11 pr-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono"
-                />
-              </div>
-            </div>
+            <RupiahInput
+              label={uiType === "paylater" ? "LIMIT PAYLATER" : "LIMIT"}
+              value={creditLimit}
+              onChange={setCreditLimit}
+              placeholder="0"
+            />
 
             {isEditing ? (
               <div className="flex items-baseline justify-between gap-2 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
@@ -947,121 +893,77 @@ export function WalletFormModal({
                 </strong>
               </div>
             ) : (
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-1">
-                  <label htmlFor="wallet-pemakaian" className={labelClass}>
-                    PEMAKAIAN
-                  </label>
-                  <span
-                    title="Tagihan atau pemakaian kartu kredit/paylater saat ini"
-                    className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full border border-[var(--control-border)] text-[10px] text-[var(--muted-foreground)] cursor-help"
-                  >
-                    ?
-                  </span>
-                </div>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                    Rp
-                  </span>
-                  <input
-                    id="wallet-pemakaian"
-                    type="text"
-                    inputMode="numeric"
-                    value={pemakaian}
-                    onChange={(e) => setPemakaian(formatDigitsInput(e.target.value))}
-                    placeholder="0"
-                    className="w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] pl-11 pr-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono"
-                  />
-                </div>
-              </div>
+              <RupiahInput
+                label="PEMAKAIAN"
+                labelTooltip="Tagihan atau pemakaian kartu kredit/paylater saat ini"
+                value={pemakaian}
+                onChange={setPemakaian}
+                placeholder="0"
+              />
             )}
 
             {/* SIKLUS TAGIHAN & JATUH TEMPO */}
             <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={labelClass}>Siklus Tagihan & Jatuh Tempo</span>
-                <div className="flex items-center rounded-lg bg-[var(--card)] p-0.5 border border-[var(--border)] text-[10px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => {
+                <span className={labelClass}>Siklus Tagihan &amp; Jatuh Tempo</span>
+                <SegmentedControl
+                  label="Mode hitung jatuh tempo"
+                  size="sm"
+                  value={dueMode}
+                  onChange={(val) => {
+                    if (val === "days") {
                       setDueMode("days");
                       setDaysAfterCutoff(String(dueInfo.daysDiff));
-                    }}
-                    className={`px-2 py-1 rounded-[6px] transition-colors ${
-                      dueMode === "days"
-                        ? "bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)]"
-                        : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                    }`}
-                  >
-                    Hitung Hari
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
+                    } else {
                       setDueMode("date");
                       setPaymentDay(String(dueInfo.paymentDay));
-                    }}
-                    className={`px-2 py-1 rounded-[6px] transition-colors ${
-                      dueMode === "date"
-                        ? "bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)]"
-                        : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                    }`}
-                  >
-                    Tanggal Tetap
-                  </button>
-                </div>
+                    }
+                  }}
+                >
+                  <SegmentedControlItem value="days" label="Hitung Hari" />
+                  <SegmentedControlItem value="date" label="Tanggal Tetap" />
+                </SegmentedControl>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                {/* Tanggal Cetak Tagihan */}
-                <div className="space-y-1">
-                  <label
-                    htmlFor="wallet-cutoff-day"
-                    className="block text-[11px] font-bold text-[var(--foreground)]"
-                  >
-                    Tgl Tutup Buku
-                  </label>
-                  <input
-                    id="wallet-cutoff-day"
-                    type="number"
+                <NumberInput
+                  label="Tgl Tutup Buku"
+                  value={Number(cutoffDay) || 1}
+                  onChange={(val) => setCutoffDay(String(Math.max(1, Math.min(28, Math.round(val || 1)))))}
+                  min={1}
+                  max={28}
+                  isIntegerOnly
+                  hasNumberSteppers
+                  width="100%"
+                />
+
+                {dueMode === "days" ? (
+                  <NumberInput
+                    label="Jatuh Tempo (+Hari)"
+                    value={Number(daysAfterCutoff) || 1}
+                    onChange={(val) =>
+                      setDaysAfterCutoff(String(Math.max(1, Math.min(60, Math.round(val || 1)))))
+                    }
+                    min={1}
+                    max={60}
+                    isIntegerOnly
+                    hasNumberSteppers
+                    width="100%"
+                  />
+                ) : (
+                  <NumberInput
+                    label="Tgl Jatuh Tempo"
+                    value={Number(paymentDay) || 1}
+                    onChange={(val) =>
+                      setPaymentDay(String(Math.max(1, Math.min(28, Math.round(val || 1)))))
+                    }
                     min={1}
                     max={28}
-                    value={cutoffDay}
-                    onChange={(e) => setCutoffDay(e.target.value)}
-                    className="w-full rounded-[12px] bg-[var(--card)] border border-[var(--control-border)] px-3 py-2.5 text-sm font-bold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono text-center"
+                    isIntegerOnly
+                    hasNumberSteppers
+                    width="100%"
                   />
-                </div>
-
-                {/* Jatuh Tempo */}
-                <div className="space-y-1">
-                  <label
-                    htmlFor="wallet-due-input"
-                    className="block text-[11px] font-bold text-[var(--foreground)]"
-                  >
-                    {dueMode === "days" ? "Jatuh Tempo (+Hari)" : "Tgl Jatuh Tempo"}
-                  </label>
-                  {dueMode === "days" ? (
-                    <input
-                      id="wallet-due-input"
-                      type="number"
-                      min={1}
-                      max={60}
-                      value={daysAfterCutoff}
-                      onChange={(e) => setDaysAfterCutoff(e.target.value)}
-                      className="w-full rounded-[12px] bg-[var(--card)] border border-[var(--control-border)] px-3 py-2.5 text-sm font-bold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono text-center"
-                    />
-                  ) : (
-                    <input
-                      id="wallet-due-input"
-                      type="number"
-                      min={1}
-                      max={28}
-                      value={paymentDay}
-                      onChange={(e) => setPaymentDay(e.target.value)}
-                      className="w-full rounded-[12px] bg-[var(--card)] border border-[var(--control-border)] px-3 py-2.5 text-sm font-bold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono text-center"
-                    />
-                  )}
-                </div>
+                )}
               </div>
 
               <p className="text-xs text-[var(--muted-foreground)]">
@@ -1088,17 +990,11 @@ export function WalletFormModal({
 
         {/* 7. ACTIVE TOGGLE IF EDITING */}
         {isEditing && (
-          <label className="flex items-center gap-2 cursor-pointer select-none pt-1">
-            <input
-              type="checkbox"
-              checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
-              className="h-4 w-4 rounded accent-[var(--primary)]"
-            />
-            <span className="text-xs font-semibold text-[var(--foreground)]">
-              Dompet Aktif (Tampilkan di pilihan transaksi)
-            </span>
-          </label>
+          <CheckboxInput
+            label="Dompet Aktif (Tampilkan di pilihan transaksi)"
+            value={isActive}
+            onChange={setIsActive}
+          />
         )}
 
         {/* 8. DELETE CONFIRMATION BOX IF EDITING */}
@@ -1119,17 +1015,13 @@ export function WalletFormModal({
             </div>
 
             {cascadeRequired && (
-              <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[var(--foreground)] font-semibold bg-[var(--card)] p-2.5 rounded-[10px] border border-[var(--border)]">
-                <input
-                  type="checkbox"
-                  checked={cascadeConfirmed}
-                  onChange={(e) => setCascadeConfirmed(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[var(--destructive)]"
+              <div className="rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-2.5">
+                <CheckboxInput
+                  label="Saya mengerti & setuju menghapus dompet ini beserta seluruh transaksinya"
+                  value={cascadeConfirmed}
+                  onChange={setCascadeConfirmed}
                 />
-                <span>
-                  Saya mengerti & setuju menghapus dompet ini beserta seluruh transaksinya
-                </span>
-              </label>
+              </div>
             )}
 
             <div className="flex items-center justify-end gap-2 pt-1">

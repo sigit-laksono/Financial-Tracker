@@ -1,5 +1,12 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { RupiahInput, toIsoDate } from "./AstryxInputs";
 import type { DebtDirection, DebtKind } from "../../../shared/src/types";
 import {
   addMonthsToDate,
@@ -413,8 +420,6 @@ export function AddDebtModal({
     mutation.mutate();
   };
 
-  const inputClass =
-    "w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-4 py-2.5 text-sm font-semibold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all";
   const selectClass =
     "h-11 w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] px-3.5 text-sm font-semibold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all";
   const labelClass =
@@ -479,92 +484,72 @@ export function AddDebtModal({
           </button>
         </div>
 
-        {/* Name / Keterangan */}
-        <div className="space-y-1.5">
-          <label htmlFor="debt-name" className={labelClass}>
-            {direction === "receivable" ? "Keterangan Piutang" : "Nama Utang / Cicilan"}
-          </label>
-          <input
-            id="debt-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={
-              direction === "receivable"
-                ? "Contoh: Talangan tiket Budi"
-                : "Contoh: Flexi Cash Renovasi"
-            }
-            className={inputClass}
-          />
-        </div>
+        <TextInput
+          label={direction === "receivable" ? "Keterangan Piutang" : "Nama Utang / Cicilan"}
+          value={name}
+          onChange={setName}
+          width="100%"
+          placeholder={
+            direction === "receivable"
+              ? "Contoh: Talangan tiket Budi"
+              : "Contoh: Flexi Cash Renovasi"
+          }
+        />
 
         {/* Counterparty & Kind */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label htmlFor="debt-lender" className={labelClass}>
-              {direction === "receivable" ? "Peminjam" : "Pemberi Pinjaman"}
-            </label>
-            <input
-              id="debt-lender"
-              type="text"
-              value={lender}
-              onChange={(e) => setLender(e.target.value)}
-              placeholder={direction === "receivable" ? "Contoh: Budi" : "Contoh: Bank BCA"}
-              className={inputClass}
-            />
-          </div>
+          <TextInput
+            label={direction === "receivable" ? "Peminjam" : "Pemberi Pinjaman"}
+            value={lender}
+            onChange={setLender}
+            width="100%"
+            placeholder={direction === "receivable" ? "Contoh: Budi" : "Contoh: Bank BCA"}
+          />
 
-          <div className="space-y-1.5">
-            <label htmlFor="debt-kind" className={labelClass}>
-              Jenis
-            </label>
-            {direction === "receivable" ? (
-              <input
-                id="debt-kind"
-                type="text"
-                disabled
-                value="Piutang Pribadi / Talangan"
-                className="w-full rounded-[14px] border border-dashed border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold text-[var(--muted-foreground)] cursor-not-allowed"
-              />
-            ) : (
-              <select
-                id="debt-kind"
-                value={kind}
-                onChange={(e) => handleKindChange(e.target.value as DebtKind)}
-                className={selectClass}
-              >
-                <option value="loan">Pinjaman Tunai</option>
-                <option value="card_installment">Cicilan Kartu Kredit</option>
-                <option value="payroll">Potongan Gaji Kantor</option>
-              </select>
-            )}
-          </div>
+          {direction === "receivable" ? (
+            <TextInput
+              label="Jenis"
+              value="Piutang Pribadi / Talangan"
+              onChange={() => {}}
+              isDisabled
+              width="100%"
+            />
+          ) : (
+            <Selector
+              label="Jenis"
+              value={kind}
+              width="100%"
+              onChange={(val) => {
+                if (val) handleKindChange(val as DebtKind);
+              }}
+              options={[
+                { value: "loan", label: "Pinjaman Tunai" },
+                { value: "card_installment", label: "Cicilan Kartu Kredit" },
+                { value: "payroll", label: "Potongan Gaji Kantor" },
+              ]}
+            />
+          )}
         </div>
 
         {/* Credit Card Target Selector for card_installment */}
         {isCardInstallment && (
-          <div className="space-y-2.5 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
-            <label htmlFor="debt-cc-wallet" className={labelClass}>
-              Kartu Kredit Penanggung Cicilan
-            </label>
+          <div className="space-y-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
             {missingCcWallet ? (
-              <div className="flex items-start gap-2 rounded-[12px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-800 dark:text-rose-200">
-                <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-                <div>
-                  <p className="font-bold">Belum Ada Dompet Kartu Kredit</p>
-                  <p className="mt-0.5">
-                    Tambahkan dompet bertipe <strong>Kartu Kredit</strong> di menu Dompet terlebih
-                    dahulu agar cicilan dapat memotong limit kartu secara otomatis.
-                  </p>
-                </div>
-              </div>
+              <Banner
+                status="error"
+                title="Belum Ada Dompet Kartu Kredit"
+                description="Tambahkan dompet bertipe Kartu Kredit di menu Dompet terlebih dahulu agar cicilan dapat memotong limit kartu secara otomatis."
+                collapsible={false}
+              />
             ) : (
               <>
-                <select
-                  id="debt-cc-wallet"
-                  value={selectedCcWallet?.id ?? ""}
-                  onChange={(e) => {
-                    const nextId = Number(e.target.value);
+                <Selector
+                  label="Kartu Kredit Penanggung Cicilan"
+                  value={selectedCcWallet?.id !== undefined ? String(selectedCcWallet.id) : ""}
+                  width="100%"
+                  onChange={(val) => {
+                    if (!val) return;
+                    const nextId = Number(val);
                     const prevName = selectedCcWallet?.name;
                     const nextCard = creditCardWallets.find((w) => w.id === nextId);
                     setCcWalletId(nextId);
@@ -572,15 +557,11 @@ export function AddDebtModal({
                       setLender(nextCard.name);
                     }
                   }}
-                  className={selectClass}
-                >
-                  {creditCardWallets.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} — Sisa Limit: {formatRupiah(w.balance)} (dari{" "}
-                      {formatRupiah(w.creditLimit ?? 0)})
-                    </option>
-                  ))}
-                </select>
+                  options={creditCardWallets.map((w) => ({
+                    value: String(w.id),
+                    label: `${w.name} — Sisa Limit: ${formatRupiah(w.balance)} (dari ${formatRupiah(w.creditLimit ?? 0)})`,
+                  }))}
+                />
                 {selectedCcWallet && (
                   <div className="grid grid-cols-2 gap-2 text-[11px] pt-1">
                     <div className="rounded-[10px] bg-[var(--card)] px-3 py-2 border border-dashed border-[var(--border)]">
@@ -598,8 +579,8 @@ export function AddDebtModal({
                       <strong
                         className={`font-mono text-xs ${
                           isCardLimitExceeded
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-emerald-600 dark:text-emerald-400"
+                            ? "text-[var(--color-text-error)]"
+                            : "text-[var(--color-text-success)]"
                         }`}
                       >
                         {formatRupiah(Math.max(0, selectedCcWallet.balance - totalCalculated))}
@@ -608,8 +589,8 @@ export function AddDebtModal({
                   </div>
                 )}
                 {isCardLimitExceeded && selectedCcWallet && (
-                  <div className="flex items-start gap-2 rounded-[12px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-2.5 text-xs text-rose-800 dark:text-rose-200">
-                    <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  <div className="flex items-start gap-2 rounded-[12px] border border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/40 p-2.5 text-xs text-[var(--color-on-error-muted)]">
+                    <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-text-error)]" />
                     <span>
                       Total cicilan ({formatRupiah(totalCalculated)}) melebihi sisa limit{" "}
                       {selectedCcWallet.name} ({formatRupiah(selectedCcWallet.balance)}).
@@ -623,39 +604,23 @@ export function AddDebtModal({
 
         {/* Installment count & amount */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label htmlFor="debt-count" className={labelClass}>
-              {direction === "receivable" ? "Jumlah Kali Bayar (Bulan)" : "Jumlah Cicilan (Bulan)"}
-            </label>
-            <input
-              id="debt-count"
-              type="number"
-              min={1}
-              max={120}
-              value={count}
-              onChange={(e) => setCount(e.target.value)}
-              className={`tabular-nums ${inputClass}`}
-            />
-          </div>
+          <NumberInput
+            label={direction === "receivable" ? "Jumlah Kali Bayar (Bulan)" : "Jumlah Cicilan (Bulan)"}
+            value={Number(count) || 1}
+            onChange={(val) => setCount(String(Math.max(1, Math.min(120, Math.round(val || 1)))))}
+            min={1}
+            max={120}
+            isIntegerOnly
+            hasNumberSteppers
+            width="100%"
+          />
 
-          <div className="space-y-1.5">
-            <label htmlFor="debt-amount" className={labelClass}>
-              Nominal per Bulan (Rp)
-            </label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-[var(--muted-foreground)] select-none">
-                Rp
-              </span>
-              <input
-                id="debt-amount"
-                inputMode="numeric"
-                value={amountInput}
-                onChange={(e) => setAmountInput(formatDigitsInput(e.target.value))}
-                placeholder="0"
-                className="tabular-nums w-full rounded-[14px] bg-[var(--card)] border border-[var(--control-border)] pl-11 pr-4 py-2.5 text-sm font-bold text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-2 focus:ring-[var(--primary)]/20 transition-all font-mono"
-              />
-            </div>
-          </div>
+          <RupiahInput
+            label="Nominal per Bulan (Rp)"
+            value={amountInput}
+            onChange={setAmountInput}
+            placeholder="0"
+          />
         </div>
 
         {/* Total Preview */}
@@ -690,33 +655,21 @@ export function AddDebtModal({
               selectClass={selectClass}
             />
           ) : (
-            <div className="space-y-1.5">
-              <label htmlFor="debt-due" className={labelClass}>
-                Jatuh Tempo Pertama
-              </label>
-              <input
-                id="debt-due"
-                type="date"
-                value={firstDueDate}
-                onChange={(e) => setFirstDueDate(e.target.value)}
-                className={`tabular-nums ${inputClass}`}
-              />
-            </div>
+            <DateInput
+              label="Jatuh Tempo Pertama"
+              value={toIsoDate(firstDueDate)}
+              onChange={(val) => setFirstDueDate(val ?? "")}
+              width="100%"
+            />
           )}
 
-          <div className="space-y-1.5">
-            <label htmlFor="debt-method" className={labelClass}>
-              Metode Bayar
-            </label>
-            <input
-              id="debt-method"
-              type="text"
-              value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value)}
-              placeholder="Contoh: Transfer BCA"
-              className={inputClass}
-            />
-          </div>
+          <TextInput
+            label="Metode Bayar"
+            value={paymentMethod}
+            onChange={setPaymentMethod}
+            placeholder="Contoh: Transfer BCA"
+            width="100%"
+          />
         </div>
 
         {/* Rincian Angsuran per Bulan (Customizable Schedule) */}
@@ -812,17 +765,13 @@ export function AddDebtModal({
                           Kustom
                         </span>
                       )}
-                      <div className="relative w-32 sm:w-36">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--muted-foreground)] select-none">
-                          Rp
-                        </span>
-                        <input
-                          type="text"
-                          inputMode="numeric"
+                      <div className="w-36">
+                        <RupiahInput
+                          label={`Nominal bulan ke-${idx + 1}`}
+                          isLabelHidden
                           value={row.amountInput}
-                          onChange={(e) => handleRowAmountChange(idx, e.target.value)}
-                          placeholder="0"
-                          className="tabular-nums font-mono w-full rounded-[8px] bg-[var(--card)] border border-[var(--control-border)] pl-8 pr-2 py-1.5 text-xs font-bold text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)] text-right"
+                          onChange={(val) => handleRowAmountChange(idx, val)}
+                          size="sm"
                         />
                       </div>
                     </div>
@@ -835,45 +784,27 @@ export function AddDebtModal({
 
         {/* Optional Pokok vs Bunga Breakdown for Loans */}
         {direction === "payable" && kind === "loan" && (
-          <div className="space-y-2 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
-            <label className="flex items-center gap-2 text-xs font-semibold text-[var(--foreground)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={splitPrincipalInterest}
-                onChange={(e) => setSplitPrincipalInterest(e.target.checked)}
-                className="rounded h-4 w-4 accent-[var(--primary)]"
-              />
-              <span>Rincikan Pokok vs Bunga per Cicilan (Opsional)</span>
-            </label>
+          <div className="space-y-2 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
+            <CheckboxInput
+              label="Rincikan Pokok vs Bunga per Cicilan (Opsional)"
+              value={splitPrincipalInterest}
+              onChange={setSplitPrincipalInterest}
+            />
 
             {splitPrincipalInterest && (
               <div className="grid grid-cols-2 gap-3 pt-2">
-                <div className="space-y-1">
-                  <label htmlFor="debt-principal" className={labelClass}>
-                    Pokok per Bulan (Rp)
-                  </label>
-                  <input
-                    id="debt-principal"
-                    inputMode="numeric"
-                    value={principalInput}
-                    onChange={(e) => setPrincipalInput(formatDigitsInput(e.target.value))}
-                    placeholder="0"
-                    className="tabular-nums w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 py-2 text-xs font-bold text-[var(--foreground)]"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="debt-interest" className={labelClass}>
-                    Bunga per Bulan (Rp)
-                  </label>
-                  <input
-                    id="debt-interest"
-                    inputMode="numeric"
-                    value={interestInput}
-                    onChange={(e) => setInterestInput(formatDigitsInput(e.target.value))}
-                    placeholder="0"
-                    className="tabular-nums w-full rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 py-2 text-xs font-bold text-[var(--foreground)]"
-                  />
-                </div>
+                <RupiahInput
+                  label="Pokok per Bulan (Rp)"
+                  value={principalInput}
+                  onChange={setPrincipalInput}
+                  size="sm"
+                />
+                <RupiahInput
+                  label="Bunga per Bulan (Rp)"
+                  value={interestInput}
+                  onChange={setInterestInput}
+                  size="sm"
+                />
               </div>
             )}
           </div>
@@ -881,48 +812,43 @@ export function AddDebtModal({
 
         {/* Disbursement Flow Section (not applicable for CC installment since it locks card limit) */}
         {!isCardInstallment && (
-          <div className="space-y-2 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
-            <label className="flex items-center gap-2 text-xs font-semibold text-[var(--foreground)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={recordDisbursement}
-                onChange={(e) => setRecordDisbursement(e.target.checked)}
-                className="rounded h-4 w-4 accent-[var(--primary)]"
-              />
-              <span>
-                {direction === "receivable"
+          <div className="space-y-2 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
+            <CheckboxInput
+              label={
+                direction === "receivable"
                   ? "Potong Saldo Dompet Sekarang (Saya kirim uangnya hari ini)"
-                  : "Catat Pencairan Dana ke Dompet Sekarang (Dana pinjaman sudah cair)"}
-              </span>
-            </label>
+                  : "Catat Pencairan Dana ke Dompet Sekarang (Dana pinjaman sudah cair)"
+              }
+              value={recordDisbursement}
+              onChange={setRecordDisbursement}
+            />
 
             {recordDisbursement && (
               <div className="space-y-2 pt-1">
-                <label htmlFor="disburse-wallet" className={labelClass}>
-                  {direction === "receivable"
-                    ? "Pilih Dompet Sumber Dana (Saldo akan berkurang):"
-                    : "Pilih Dompet Penerima Dana (Saldo akan bertambah):"}
-                </label>
-                <select
-                  id="disburse-wallet"
-                  value={disburseWalletId ?? ""}
-                  onChange={(e) => setDisburseWalletId(Number(e.target.value))}
-                  className={selectClass}
-                >
-                  {liquidWallets.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({formatRupiah(w.balance)})
-                    </option>
-                  ))}
-                </select>
+                <Selector
+                  label={
+                    direction === "receivable"
+                      ? "Pilih Dompet Sumber Dana (Saldo akan berkurang)"
+                      : "Pilih Dompet Penerima Dana (Saldo akan bertambah)"
+                  }
+                  value={disburseWalletId !== null ? String(disburseWalletId) : ""}
+                  width="100%"
+                  onChange={(val) => {
+                    if (val) setDisburseWalletId(Number(val));
+                  }}
+                  options={liquidWallets.map((w) => ({
+                    value: String(w.id),
+                    label: `${w.name} (${formatRupiah(w.balance)})`,
+                  }))}
+                />
                 <p className="text-[11px] text-[var(--muted-foreground)]">
                   {direction === "receivable"
                     ? "Transaksi ini akan menurunkan saldo dompet tanpa dihitung sebagai pengeluaran belanja (tidak memotong anggaran)."
                     : "Transaksi ini akan menambah saldo dompet tanpa dihitung sebagai income gaji."}
                 </p>
                 {isReceivableDisburseOverdraft && selectedDisburseWallet && (
-                  <div className="flex items-start gap-2 rounded-[12px] border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-2.5 text-xs text-rose-800 dark:text-rose-200">
-                    <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  <div className="flex items-start gap-2 rounded-[12px] border border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/40 p-2.5 text-xs text-[var(--color-on-error-muted)]">
+                    <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-text-error)]" />
                     <span>
                       Saldo {selectedDisburseWallet.name} saat ini{" "}
                       {formatRupiah(selectedDisburseWallet.balance)}, tidak mencukupi untuk nominal

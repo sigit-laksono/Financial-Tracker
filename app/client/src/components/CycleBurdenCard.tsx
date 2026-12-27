@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { DebtsDto } from "../lib/api";
 import { formatPeriodRangeLabel, formatRupiah, formatShortDate, jakartaToday } from "../lib/format";
+import { Card } from "@astryxdesign/core/Card";
 import { usePrivacyMode } from "../lib/usePrivacyMode";
 import { Button } from "./UI";
 
@@ -120,7 +121,8 @@ export function CycleBurdenCard({
     o.type === "cc_bill" ? `Tagihan ${o.walletName}` : o.installment.accountName;
 
   return (
-    <div className="rounded-[18px] border border-[var(--border)] bg-[var(--card)] px-4 py-3.5 sm:px-5 sm:py-4 space-y-3">
+    <Card variant="default" padding={4}>
+      <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div>
           <span className="block text-[11px] font-bold text-[var(--muted-foreground)] uppercase tracking-wide">
@@ -218,6 +220,7 @@ export function CycleBurdenCard({
           )}
         </p>
       )}
-    </div>
+      </div>
+    </Card>
   );
 }

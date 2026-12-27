@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { DashboardDto } from "../lib/api";
 import { formatPeriodRangeLabel, formatRupiah, formatShortDate } from "../lib/format";
+import { Card } from "@astryxdesign/core/Card";
 import { usePrivacyMode } from "../lib/usePrivacyMode";
 
 const EMPTY_SLOT_KEYS = ["slot-0", "slot-1", "slot-2", "slot-3", "slot-4", "slot-5", "slot-6"];
@@ -59,7 +60,8 @@ export function CalendarActivityGrid({
   const weekHeaders = ["SN", "SL", "RB", "KM", "JM", "SB", "MG"];
 
   return (
-    <div className="flex h-full flex-col justify-between rounded-[18px] border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 shadow-xs transition-all">
+    <Card variant="default" padding={4} className="h-full">
+      <div className="flex h-full flex-col justify-between">
       <div>
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
@@ -122,11 +124,11 @@ export function CalendarActivityGrid({
             const heatLevel = !hasExpense ? 0 : ratio <= 0.34 ? 1 : ratio <= 0.67 ? 2 : 3;
             const heatBgClass =
               heatLevel === 1
-                ? "bg-rose-50/90 dark:bg-rose-950/35"
+                ? "bg-[var(--color-error-muted)]/35"
                 : heatLevel === 2
-                  ? "bg-rose-100/95 dark:bg-rose-900/50"
+                  ? "bg-[var(--color-error-muted)]/65"
                   : heatLevel === 3
-                    ? "bg-rose-200/90 dark:bg-rose-800/65"
+                    ? "bg-[var(--color-error-muted)]"
                     : "bg-transparent";
 
             return (
@@ -186,20 +188,21 @@ export function CalendarActivityGrid({
         <div className="flex items-center gap-1.5">
           <span>Ringan</span>
           <span
-            className="h-3 w-3 rounded-[4px] border border-[var(--border)] bg-rose-50/90 dark:bg-rose-950/35"
+            className="h-3 w-3 rounded-[4px] border border-[var(--border)] bg-[var(--color-error-muted)]/35"
             aria-hidden="true"
           />
           <span
-            className="h-3 w-3 rounded-[4px] border border-[var(--border)] bg-rose-100/95 dark:bg-rose-900/50"
+            className="h-3 w-3 rounded-[4px] border border-[var(--border)] bg-[var(--color-error-muted)]/65"
             aria-hidden="true"
           />
           <span
-            className="h-3 w-3 rounded-[4px] border border-[var(--border)] bg-rose-200/90 dark:bg-rose-800/65"
+            className="h-3 w-3 rounded-[4px] border border-[var(--border)] bg-[var(--color-error-muted)]"
             aria-hidden="true"
           />
           <span>Tinggi</span>
         </div>
       </div>
-    </div>
+      </div>
+    </Card>
   );
 }
