@@ -191,7 +191,7 @@ export function OverviewPage({
         </div>
 
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <div className="flex w-full items-center justify-between gap-1 rounded-xl border border-[var(--border)] bg-[var(--card)] px-1.5 py-1 sm:w-auto">
+          <div className="flex w-full items-center justify-between gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--card)] px-1.5 py-1 sm:w-auto">
             <button
               type="button"
               onClick={() => onPeriodChange(shiftMonth(period, -1))}

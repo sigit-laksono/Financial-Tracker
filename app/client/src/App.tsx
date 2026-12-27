@@ -133,6 +133,10 @@ export function App() {
   useEffect(() => {
     localStorage.setItem("ft-theme", theme);
     applyDarkClass(isDarkActive);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute("content", isDarkActive ? "#111115" : "#ffffff");
+    }
   }, [theme, isDarkActive]);
 
   useEffect(() => {
@@ -925,7 +929,7 @@ export function App() {
       <nav
         aria-label="Navigasi bawah"
         style={{ boxShadow: "var(--elevation-float)" }}
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--color-background-card)] px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border)] bg-[var(--bento-canvas,var(--color-background-card))] px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] md:hidden"
       >
         <div className="mx-auto grid max-w-lg grid-cols-5 items-center gap-1">
           <button
@@ -934,7 +938,7 @@ export function App() {
             aria-current={tab === "overview" ? "page" : undefined}
             className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold transition-colors ${
               tab === "overview"
-                ? "bg-[var(--color-accent-muted)] text-[var(--color-text-primary)] font-bold"
+                ? "bg-[var(--color-accent-muted)] font-bold text-[var(--color-text-accent)]"
                 : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
             }`}
           >
@@ -948,7 +952,7 @@ export function App() {
             aria-current={tab === "transactions" ? "page" : undefined}
             className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold transition-colors ${
               tab === "transactions"
-                ? "bg-[var(--color-accent-muted)] text-[var(--color-text-primary)] font-bold"
+                ? "bg-[var(--color-accent-muted)] font-bold text-[var(--color-text-accent)]"
                 : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
             }`}
           >
@@ -973,7 +977,7 @@ export function App() {
             aria-current={tab === "wallets" ? "page" : undefined}
             className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold transition-colors ${
               tab === "wallets"
-                ? "bg-[var(--color-accent-muted)] text-[var(--color-text-primary)] font-bold"
+                ? "bg-[var(--color-accent-muted)] font-bold text-[var(--color-text-accent)]"
                 : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
             }`}
           >
@@ -992,7 +996,7 @@ export function App() {
             aria-expanded={mobileMenuOpen}
             className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-[10px] text-[11px] font-semibold transition-colors ${
               ["budget", "goals", "assets", "debts", "settings"].includes(tab)
-                ? "bg-[var(--color-accent-muted)] text-[var(--color-text-primary)] font-bold"
+                ? "bg-[var(--color-accent-muted)] font-bold text-[var(--color-text-accent)]"
                 : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
             }`}
           >

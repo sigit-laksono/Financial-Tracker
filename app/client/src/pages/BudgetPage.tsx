@@ -546,7 +546,7 @@ export function BudgetPage({
         </div>
 
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-          <div className="flex w-full items-center justify-between gap-1 rounded-xl border border-[var(--border)] bg-[var(--card)] px-1.5 py-1 sm:w-auto">
+          <div className="flex w-full items-center justify-between gap-1 rounded-[10px] border border-[var(--border)] bg-[var(--card)] px-1.5 py-1 sm:w-auto">
             <button
               type="button"
               onClick={() => onPeriodChange(shiftMonth(period, -1))}
