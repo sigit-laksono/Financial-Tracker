@@ -7,6 +7,18 @@ export function toIsoDate(raw: string): IsoDateStr | undefined {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? (raw as IsoDateStr) : undefined;
 }
 
+export function formatLongDateId(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  const dt = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(dt);
+}
+
 /** Formats a digits-only string with Indonesian thousand separators (e.g. "1000000" -> "1.000.000"). */
 export function formatDigitsId(raw: string): string {
   const digits = raw.replace(/\D/g, "");

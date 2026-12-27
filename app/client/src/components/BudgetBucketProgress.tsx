@@ -173,7 +173,7 @@ export function BudgetBucketProgress({
                   <div className="flex items-center gap-1.5">
                     {isNeedsConfigured ? (
                       <>
-                        <span className="tabular-nums font-mono text-[11px] text-[var(--color-text-secondary)]">
+                        <span className="tabular-nums font-mono text-xs text-[var(--color-text-secondary)]">
                           {formatRupiah(needs.spent, isMasked)} /{" "}
                           {formatRupiah(needs.limit, isMasked)}
                         </span>
@@ -182,7 +182,7 @@ export function BudgetBucketProgress({
                         </span>
                       </>
                     ) : (
-                      <span className="tabular-nums font-mono text-[11px] text-[var(--color-text-secondary)]">
+                      <span className="tabular-nums font-mono text-xs text-[var(--color-text-secondary)]">
                         {formatRupiah(needs.spent, isMasked)}
                       </span>
                     )}
@@ -210,7 +210,7 @@ export function BudgetBucketProgress({
                   <div className="flex items-center gap-1.5">
                     {isWantsConfigured ? (
                       <>
-                        <span className="tabular-nums font-mono text-[11px] text-[var(--color-text-secondary)]">
+                        <span className="tabular-nums font-mono text-xs text-[var(--color-text-secondary)]">
                           {formatRupiah(wants.spent, isMasked)} /{" "}
                           {formatRupiah(wants.limit, isMasked)}
                         </span>
@@ -219,7 +219,7 @@ export function BudgetBucketProgress({
                         </span>
                       </>
                     ) : (
-                      <span className="tabular-nums font-mono text-[11px] text-[var(--color-text-secondary)]">
+                      <span className="tabular-nums font-mono text-xs text-[var(--color-text-secondary)]">
                         {formatRupiah(wants.spent, isMasked)}
                       </span>
                     )}
@@ -254,7 +254,7 @@ export function BudgetBucketProgress({
                   <div className="flex items-center gap-1.5">
                     {isSavingsConfigured ? (
                       <>
-                        <span className="tabular-nums font-mono text-[11px] text-[var(--color-text-secondary)]">
+                        <span className="tabular-nums font-mono text-xs text-[var(--color-text-secondary)]">
                           {formatRupiah(savings.spent, isMasked)} /{" "}
                           {formatRupiah(savings.target, isMasked)}
                         </span>
@@ -263,7 +263,7 @@ export function BudgetBucketProgress({
                         </span>
                       </>
                     ) : (
-                      <span className="tabular-nums font-mono text-[11px] text-[var(--color-text-secondary)]">
+                      <span className="tabular-nums font-mono text-xs text-[var(--color-text-secondary)]">
                         {formatRupiah(savings.spent, isMasked)}
                       </span>
                     )}
@@ -278,7 +278,7 @@ export function BudgetBucketProgress({
                     variant="success"
                   />
                 ) : (
-                  <p className="text-[11px] text-[var(--color-text-secondary)]">
+                  <p className="text-xs text-[var(--color-text-secondary)]">
                     Cicilan, utang &amp; tabungan yang dibayar siklus ini
                   </p>
                 )}

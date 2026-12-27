@@ -1,16 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, ApiError, type DashboardDto, type TransactionDto } from "../lib/api";
 import { CC_STATEMENT_FEE_NOTE } from "../../../shared/src/types";
 import type { TransactionFiltersState } from "../lib/filters";
 import { budgetKeys, goalKeys } from "../lib/queryKeys";
 import {
   buildWeekSlices,
-  formatCompactRupiah,
   formatDayHeader,
   formatPeriodRangeLabel,
   formatRupiah,
@@ -28,7 +26,7 @@ import {
   TransactionsIcon,
   TrashIcon,
 } from "../components/Icons";
-import { Badge, Button, Card, ModalSheet, ProgressBar, StateView } from "../components/UI";
+import { Badge, Button, Card, ModalSheet, StateView } from "../components/UI";
 
 /** Auto-posted statement fees carry a boilerplate note that adds nothing to the row. */
 function isAutoNote(tx: TransactionDto): boolean {
@@ -54,13 +52,29 @@ function withoutMergedTransferFees(rows: TransactionDto[]): TransactionDto[] {
   );
 }
 
-/** Money out on a day: the red rows (minus converted installments) plus transfer admin fees. */
+function rowInflow(t: TransactionDto): number {
+  if (t.type === "income" || t.type === "debt_collection" || t.type === "loan_disbursement") {
+    return t.amount;
+  }
+  if (t.type === "adjustment" && t.amount > 0) {
+    return t.amount;
+  }
+  return 0;
+}
+
+/** Money out on a row: expenses (minus converted installments), settlements, disbursements, and transfer admin fees. */
+function rowOutflow(t: TransactionDto): number {
+  if (t.type === "expense" && !t.isConvertedToInstallment) return t.amount;
+  if (t.type === "settlement" || t.type === "debt_disbursement") return t.amount;
+  if (t.type === "transfer") return t.linkedFeeTransaction?.amount ?? 0;
+  if (t.type === "adjustment" && t.amount < 0) return Math.abs(t.amount);
+  return 0;
+}
+
 function dayOutflow(rows: TransactionDto[]): number {
   let total = 0;
   for (const t of rows) {
-    if (t.type === "expense" && !t.isConvertedToInstallment) total += t.amount;
-    else if (t.type === "settlement" || t.type === "debt_disbursement") total += t.amount;
-    else if (t.type === "transfer") total += t.linkedFeeTransaction?.amount ?? 0;
+    total += rowOutflow(t);
   }
   return total;
 }
@@ -74,7 +88,7 @@ export function TransactionsPage({
   onEditTransaction,
   onSplitPay,
   onAddTransaction,
-  onOpenBudget,
+  onOpenBudget: _onOpenBudget,
   onToast,
 }: {
   data: DashboardDto;
@@ -123,11 +137,11 @@ export function TransactionsPage({
     return counts;
   }, [periodTransactions, weeks]);
 
-  const [insightsOpen, setInsightsOpen] = useState(false);
   const [confirmDeleteTxId, setConfirmDeleteTxId] = useState<number | null>(null);
 
   // Mobile Filter Sheet state
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [draftWeek, setDraftWeek] = useState<number | "all">(resolvedWeekChoice);
   const [draftWallet, setDraftWallet] = useState(filters.walletFilter);
   const [draftType, setDraftType] = useState(filters.typeFilter);
   const [draftCategory, setDraftCategory] = useState(filters.categoryFilter);
@@ -263,11 +277,9 @@ export function TransactionsPage({
   );
   // The server count includes the admin-fee rows merged into their transfers above.
   const mergedFeeCount = loadedTransactions.length - filteredTransactions.length;
-  const totalFilteredCount =
-    (txListQuery.data?.pages[0]?.totalCount ?? loadedTransactions.length) - mergedFeeCount;
-  const countLabel = txListQuery.hasNextPage
-    ? `Menampilkan ${filteredTransactions.length} dari ${totalFilteredCount} transaksi`
-    : `${filteredTransactions.length} transaksi`;
+  const totalFilteredCount = txListQuery.data
+    ? Math.max(0, (txListQuery.data.pages[0]?.totalCount ?? loadedTransactions.length) - mergedFeeCount)
+    : periodTransactions.length;
 
   const groupedByDay = useMemo(() => {
     const map = new Map<string, TransactionDto[]>();
@@ -279,55 +291,14 @@ export function TransactionsPage({
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [filteredTransactions]);
 
-  const paydaySuffix = `-${String(data.settings.gajianStartDay).padStart(2, "0")}`;
-
-  const chartData = useMemo(() => {
-    const start = new Date(`${data.periodStart}T00:00:00Z`);
-    const end = new Date(`${data.periodEnd}T00:00:00Z`);
-    const byDate = new Map(data.dailyTotals.map((d) => [d.date, d]));
-    const rows: Array<{ label: string; date: string; income: number; expense: number }> = [];
-    for (
-      const cursor = new Date(start);
-      cursor <= end;
-      cursor.setUTCDate(cursor.getUTCDate() + 1)
-    ) {
-      const key = cursor.toISOString().slice(0, 10);
-      if (activeWeek && (key < activeWeek.start || key > activeWeek.end)) continue;
-      const point = byDate.get(key) ?? { date: key, income: 0, expense: 0 };
-      const isPayday = key.endsWith(paydaySuffix);
-      rows.push({
-        date: key,
-        label: key.slice(8, 10),
-        income: filters.hidePayday && isPayday ? 0 : point.income,
-        expense: point.expense,
-      });
-    }
-    return rows;
-  }, [
-    data.periodStart,
-    data.periodEnd,
-    data.dailyTotals,
-    activeWeek,
-    filters.hidePayday,
-    paydaySuffix,
-  ]);
-
-  const budgetByCategory = useMemo(
-    () => new Map(data.budgets.map((b) => [b.category, b])),
-    [data.budgets],
-  );
-
   const activeModalFilterCount =
+    (resolvedWeekChoice !== "all" ? 1 : 0) +
     (filters.walletFilter !== "all" ? 1 : 0) +
     (filters.typeFilter !== "all" ? 1 : 0) +
     (filters.categoryFilter !== "all" ? 1 : 0);
 
   const hasActiveFilter =
-    resolvedWeekChoice !== "all" ||
-    filters.walletFilter !== "all" ||
-    filters.typeFilter !== "all" ||
-    filters.categoryFilter !== "all" ||
-    filters.search.trim().length > 0;
+    activeModalFilterCount > 0 || filters.search.trim().length > 0;
 
   const resetFilters = () => {
     onFiltersChange({
@@ -341,11 +312,102 @@ export function TransactionsPage({
   };
 
   const openFilterSheet = () => {
+    setDraftWeek(resolvedWeekChoice);
     setDraftWallet(filters.walletFilter);
     setDraftType(filters.typeFilter);
     setDraftCategory(filters.categoryFilter);
     setFilterSheetOpen(true);
   };
+
+  // Contextual summary totals (reactive to active filters, exact server metrics when unfiltered)
+  const summaryStats = useMemo(() => {
+    if (!hasActiveFilter) {
+      const inflow = data.metrics.totalIncome;
+      const outflow = data.metrics.totalExpense;
+      return {
+        inflow,
+        outflow,
+        net: inflow - outflow,
+        transferVolume: data.metrics.totalTransfer ?? 0,
+        isPartial: false,
+      };
+    }
+
+    let inflow = 0;
+    let outflow = 0;
+    let transferVolume = 0;
+    for (const tx of filteredTransactions) {
+      inflow += rowInflow(tx);
+      outflow += rowOutflow(tx);
+      if (tx.type === "transfer") {
+        transferVolume += tx.amount;
+      }
+    }
+    return {
+      inflow,
+      outflow,
+      net: inflow - outflow,
+      transferVolume,
+      isPartial: Boolean(txListQuery.hasNextPage),
+    };
+  }, [
+    hasActiveFilter,
+    data.metrics.totalIncome,
+    data.metrics.totalExpense,
+    data.metrics.totalTransfer,
+    filteredTransactions,
+    txListQuery.hasNextPage,
+  ]);
+
+  const countBadgeText = summaryStats.isPartial
+    ? `${filteredTransactions.length} dari ${totalFilteredCount} transaksi`
+    : `${totalFilteredCount} transaksi`;
+
+  const weekOptions = useMemo(
+    () => [
+      { value: "all", label: `Semua Minggu (${periodTransactions.length})` },
+      ...weeks.map((w) => {
+        const isRunning = currentRunningWeekIndex === w.index;
+        const count = weekCounts[w.index] ?? 0;
+        return {
+          value: String(w.index),
+          label: `${w.label} (${count})${isRunning ? " · Berjalan" : ""}`,
+        };
+      }),
+    ],
+    [periodTransactions.length, weeks, currentRunningWeekIndex, weekCounts],
+  );
+
+  const walletOptions = useMemo(
+    () => [
+      { value: "all", label: "Semua Dompet" },
+      ...data.wallets.map((w) => ({ value: String(w.id), label: w.name })),
+    ],
+    [data.wallets],
+  );
+
+  const typeOptions = useMemo(
+    () => [
+      { value: "all", label: "Semua Tipe" },
+      { value: "expense", label: "Pengeluaran" },
+      { value: "income", label: "Pemasukan" },
+      { value: "transfer", label: "Transfer" },
+      { value: "settlement", label: "Pembayaran Tagihan" },
+      { value: "debt_collection", label: "Penerimaan Piutang" },
+      { value: "loan_disbursement", label: "Pencairan Pinjaman" },
+      { value: "debt_disbursement", label: "Pemberian Pinjaman" },
+      { value: "adjustment", label: "Penyesuaian Saldo" },
+    ],
+    [],
+  );
+
+  const categoryOptions = useMemo(
+    () => [
+      { value: "all", label: "Semua Kategori" },
+      ...filterCategoryOptions.map((catName) => ({ value: catName, label: catName })),
+    ],
+    [filterCategoryOptions],
+  );
 
   const visibleTxIds = useMemo(() => filteredTransactions.map((t) => t.id), [filteredTransactions]);
   const selectedVisibleCount = useMemo(
@@ -369,88 +431,182 @@ export function TransactionsPage({
     );
   };
 
+  const isTransferFilterOnly = filters.typeFilter === "transfer";
+
+  const kpiSizeClass = (text: string) => {
+    if (text.length >= 14) return "text-[1.35rem] sm:text-[1.5rem] 2xl:text-[1.7rem]";
+    if (text.length >= 11) return "text-[1.5rem] sm:text-[1.65rem] 2xl:text-[1.85rem]";
+    return "text-[1.7rem] sm:text-[1.9rem] 2xl:text-[2.1rem]";
+  };
+
+  const inflowText = `${!isMasked && summaryStats.inflow > 0 ? "+" : ""}${formatRupiah(summaryStats.inflow, isMasked)}`;
+  const outflowText = `${!isMasked && summaryStats.outflow > 0 ? "−" : ""}${formatRupiah(summaryStats.outflow, isMasked)}`;
+  const netOrTransferText = isTransferFilterOnly
+    ? formatRupiah(summaryStats.transferVolume, isMasked)
+    : `${isMasked || summaryStats.net === 0 ? "" : summaryStats.net > 0 ? "+" : "−"}${formatRupiah(Math.abs(summaryStats.net), isMasked)}`;
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-extrabold text-[var(--foreground)]">Transaksi</h1>
+      {/* Header + Period Switcher */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-extrabold leading-[1.08] tracking-tight text-[var(--foreground)] sm:text-[2.2rem]">
+            Mutasi <span className="text-[var(--color-accent)]">transaksi.</span>
+          </h1>
+        </div>
 
-        <div className="flex w-full sm:w-auto items-center justify-between gap-1 rounded-full border border-[var(--border)] bg-[var(--card)] px-2 py-1">
+        <div className="flex w-full items-center justify-between gap-1 rounded-xl border border-[var(--border)] bg-[var(--card)] px-1.5 py-1 sm:w-auto">
           <button
             type="button"
             onClick={() => onPeriodChange(shiftMonth(period, -1))}
             aria-label="Periode sebelumnya"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--surface)]"
+            className="inline-flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-[9px] text-[var(--foreground)] transition-colors hover:bg-[var(--surface)]"
           >
-            <ChevronLeftIcon className="w-5 h-5" />
+            <ChevronLeftIcon className="h-4 w-4" />
           </button>
-          <span className="tabular-nums whitespace-nowrap px-2 text-xs font-semibold text-[var(--foreground)] sm:text-sm">
+          <span className="tabular-nums whitespace-nowrap px-2.5 text-xs font-bold text-[var(--foreground)] sm:text-sm">
             {formatPeriodRangeLabel(data.periodStart, data.periodEnd)}
           </span>
           <button
             type="button"
             onClick={() => onPeriodChange(shiftMonth(period, 1))}
             aria-label="Periode berikutnya"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--surface)]"
+            className="inline-flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-[9px] text-[var(--foreground)] transition-colors hover:bg-[var(--surface)]"
           >
-            <ChevronRightIcon className="w-5 h-5" />
+            <ChevronRightIcon className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Week Slice Controls: 1-Row (Semua + Dropdown Minggu) */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => onFiltersChange({ ...filters, weekChoice: "all" })}
-          aria-pressed={resolvedWeekChoice === "all"}
-          className={`h-9 shrink-0 inline-flex items-center gap-1.5 rounded-[10px] border px-3.5 text-xs font-bold sm:text-sm whitespace-nowrap transition-all ${
-            resolvedWeekChoice === "all"
-              ? "border-[var(--primary)] bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)] shadow-xs"
-              : "border-[var(--control-border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--surface)]"
-          }`}
+      {/* Contextual Summary Row (3 Vibrant Bento Color-Block KPI Cards — Reactive to Active Filter) */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {/* Green: Pemasukan */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-green-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[156px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-green-bg)] p-5 text-[var(--bento-green-fg)]"
         >
-          <span>Semua</span>
-          <span
-            className={`tabular-nums text-xs font-semibold ${
-              resolvedWeekChoice === "all" ? "opacity-90" : "text-[var(--muted-foreground)]"
-            }`}
-          >
-            ({periodTransactions.length})
-          </span>
-        </button>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              {hasActiveFilter ? "Masuk (Filter)" : "Pemasukan"}
+            </span>
+            <span
+              aria-hidden="true"
+              className="inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-bold"
+              style={{ backgroundColor: "var(--bento-green-chip)" }}
+            >
+              ↓ Masuk
+            </span>
+          </div>
 
-        <div className="min-w-0 flex-1 sm:flex-none sm:min-w-[230px]">
-          <Selector
-            label="Pilih minggu"
-            isLabelHidden
-            size="lg"
-            value={resolvedWeekChoice === "all" ? "" : String(resolvedWeekChoice)}
-            onChange={(val) => {
-              onFiltersChange({
-                ...filters,
-                weekChoice: !val ? "all" : Number(val),
-              });
-            }}
-            width="100%"
-            options={[
-              { value: "", label: "Pilih Minggu..." },
-              ...weeks.map((w) => {
-                const isRunning = currentRunningWeekIndex === w.index;
-                const count = weekCounts[w.index] ?? 0;
-                return {
-                  value: String(w.index),
-                  label: `${w.label} (${count})${isRunning ? " · Berjalan" : ""}`,
-                };
-              }),
-            ]}
-          />
+          <div className="my-2 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-green-fg)] ${kpiSizeClass(inflowText)}`}
+            >
+              {inflowText}
+            </p>
+          </div>
+
+          <p
+            className="truncate text-xs font-semibold"
+            style={{ color: "var(--bento-green-muted)" }}
+          >
+            {hasActiveFilter ? "Total dana masuk sesuai filter" : "Total arus masuk periode ini"}
+          </p>
+        </div>
+
+        {/* Peach: Pengeluaran */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-peach-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[156px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-peach-bg)] p-5 text-[var(--bento-peach-fg)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              {hasActiveFilter ? "Keluar (Filter)" : "Pengeluaran"}
+            </span>
+            <span
+              aria-hidden="true"
+              className="inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-bold"
+              style={{ backgroundColor: "rgba(45, 19, 5, 0.12)" }}
+            >
+              ↑ Keluar
+            </span>
+          </div>
+
+          <div className="my-2 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-peach-fg)] ${kpiSizeClass(outflowText)}`}
+            >
+              {outflowText}
+            </p>
+          </div>
+
+          <p
+            className="truncate text-xs font-semibold"
+            style={{ color: "var(--bento-peach-muted)" }}
+          >
+            {hasActiveFilter ? "Total dana keluar sesuai filter" : "Total arus keluar periode ini"}
+          </p>
+        </div>
+
+        {/* Sky Blue: Selisih Bersih / Volume Transfer */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-sky-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[156px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-sky-bg)] p-5 text-[var(--bento-sky-fg)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              {isTransferFilterOnly
+                ? "Volume Transfer"
+                : hasActiveFilter
+                  ? "Selisih Filter"
+                  : "Selisih Bersih"}
+            </span>
+            <span
+              className="inline-flex items-center rounded-lg px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums"
+              style={{ backgroundColor: "rgba(11, 33, 53, 0.12)" }}
+            >
+              {countBadgeText}
+            </span>
+          </div>
+
+          <div className="my-2 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-sky-fg)] ${kpiSizeClass(netOrTransferText)}`}
+            >
+              {netOrTransferText}
+            </p>
+          </div>
+
+          <p className="truncate text-xs font-semibold" style={{ color: "var(--bento-sky-muted)" }}>
+            {isTransferFilterOnly
+              ? "Total mutasi pindah antar dompet"
+              : isMasked
+                ? "Selisih arus kas periode ini"
+                : summaryStats.net > 0
+                  ? "Arus kas surplus pada hasil ini"
+                  : summaryStats.net < 0
+                    ? "Arus kas defisit pada hasil ini"
+                    : "Arus kas seimbang"}
+          </p>
         </div>
       </div>
 
-      {/* Filter Controls: Compact 1-Row Sticky on Mobile (< 1024px) & 4-Col Bar on Desktop (>= 1024px) */}
-      <div className="sticky top-[53px] md:top-0 z-20 -mx-1 px-1 py-1 bg-[var(--color-background-surface)]/95 backdrop-blur-md transition-all">
-        {/* Mobile Sticky Bar (< 1024px) */}
-        <div className="flex lg:hidden items-center gap-2 rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-2 shadow-xs max-h-[60px]">
+      {/* Unified Single-Layer Filter & View Toolbar (No Double-Frame Background) */}
+      <div className="sticky top-[53px] z-20 rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-2.5 md:top-2">
+        {/* Mobile & Tablet Compact Row (< 1024px) */}
+        <div className="flex items-center gap-2 lg:hidden">
           <div className="min-w-0 flex-1">
             <TextInput
               type="search"
@@ -458,11 +614,20 @@ export function TransactionsPage({
               isLabelHidden
               value={filters.search}
               onChange={(val) => onFiltersChange({ ...filters, search: val })}
-              placeholder="Cari merchant/catatan..."
+              placeholder="Cari merchant atau catatan..."
               hasClear
               width="100%"
             />
           </div>
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex h-8 shrink-0 items-center rounded-[9px] px-2.5 text-xs font-semibold text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--foreground)]"
+            >
+              Reset
+            </button>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -470,221 +635,123 @@ export function TransactionsPage({
             aria-label="Buka filter transaksi"
             className="shrink-0 gap-1.5"
           >
-            <SettingsIcon className="w-4 h-4" />
+            <SettingsIcon className="h-4 w-4" />
             <span>Filter</span>
-            {activeModalFilterCount > 0 && (
-              <Badge tone="primary">{activeModalFilterCount}</Badge>
-            )}
+            {activeModalFilterCount > 0 && <Badge tone="primary">{activeModalFilterCount}</Badge>}
           </Button>
         </div>
 
-        {/* Desktop 4-Column Bar (>= 1024px) */}
-        <div className="hidden lg:grid lg:grid-cols-4 gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-4 shadow-xs">
-          <TextInput
-            type="search"
-            label="Cari Merchant / Catatan"
-            value={filters.search}
-            onChange={(val) => onFiltersChange({ ...filters, search: val })}
-            placeholder="Ketik nama toko..."
-            hasClear
-            width="100%"
-          />
-
-          <Selector
-            label="Dompet"
-            value={filters.walletFilter}
-            onChange={(val) => onFiltersChange({ ...filters, walletFilter: val ?? "all" })}
-            width="100%"
-            options={[
-              { value: "all", label: "Semua Dompet" },
-              ...data.wallets.map((w) => ({ value: String(w.id), label: w.name })),
-            ]}
-          />
-
-          <Selector
-            label="Tipe Transaksi"
-            value={filters.typeFilter}
-            onChange={(val) => onFiltersChange({ ...filters, typeFilter: val ?? "all" })}
-            width="100%"
-            options={[
-              { value: "all", label: "Semua Tipe" },
-              { value: "expense", label: "Pengeluaran" },
-              { value: "income", label: "Pemasukan" },
-              { value: "transfer", label: "Transfer" },
-              { value: "settlement", label: "Pembayaran Tagihan" },
-              { value: "debt_collection", label: "Penerimaan Piutang" },
-              { value: "loan_disbursement", label: "Pencairan Pinjaman" },
-              { value: "debt_disbursement", label: "Pemberian Pinjaman" },
-              { value: "adjustment", label: "Penyesuaian Saldo" },
-            ]}
-          />
-
-          <Selector
-            label="Kategori"
-            value={filters.categoryFilter}
-            onChange={(val) => onFiltersChange({ ...filters, categoryFilter: val ?? "all" })}
-            width="100%"
-            options={[
-              { value: "all", label: "Semua Kategori" },
-              ...filterCategoryOptions.map((catName) => ({ value: catName, label: catName })),
-            ]}
-          />
-        </div>
-      </div>
-
-      {/* Chart + Category Breakdown: collapsible on mobile, always open on desktop */}
-      <button
-        type="button"
-        aria-expanded={insightsOpen}
-        aria-controls="tx-insights"
-        onClick={() => setInsightsOpen((v) => !v)}
-        className="flex lg:hidden min-h-[44px] w-full items-center justify-between gap-3 rounded-[16px] border border-[var(--border)] bg-[var(--card)] px-4 text-left"
-      >
-        <span className="text-sm font-bold text-[var(--foreground)]">Grafik & Kategori</span>
-        <span aria-hidden="true" className="text-xs font-semibold text-[var(--primary)]">
-          {insightsOpen ? "▲" : "▼"}
-        </span>
-      </button>
-      <div
-        id="tx-insights"
-        className={`${insightsOpen ? "grid" : "hidden lg:grid"} grid-cols-1 gap-4 lg:grid-cols-12`}
-      >
-        <Card className="space-y-3 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-[var(--foreground)]">
-                Bagaimana arus kas harian pada periode ini?
-              </h2>
-              <div className="mt-1 flex flex-wrap items-center gap-4 text-xs font-semibold text-[var(--muted-foreground)]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full bg-[var(--chart-income)]"
-                    aria-hidden="true"
-                  />
-                  Pemasukan
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full bg-[var(--chart-expense)]"
-                    aria-hidden="true"
-                  />
-                  Pengeluaran
-                </span>
-              </div>
-            </div>
-            <CheckboxInput
-              label={`Sembunyikan Gajian (tgl ${data.settings.gajianStartDay})`}
-              value={filters.hidePayday}
-              onChange={(checked) => onFiltersChange({ ...filters, hidePayday: checked })}
-              size="sm"
+        {/* Desktop Unified Toolbar (>= 1024px) */}
+        <div className="hidden lg:grid lg:grid-cols-12 lg:items-center lg:gap-2 xl:flex">
+          <div className="lg:col-span-5 xl:min-w-[180px] xl:flex-[1.35]">
+            <TextInput
+              type="search"
+              label="Cari merchant atau catatan"
+              isLabelHidden
+              value={filters.search}
+              onChange={(val) => onFiltersChange({ ...filters, search: val })}
+              placeholder="Cari merchant / catatan..."
+              hasClear
+              width="100%"
             />
           </div>
-          <div className="h-[220px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  interval={Math.max(0, Math.ceil(chartData.length / 7) - 1)}
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                />
-                <YAxis
-                  tickFormatter={(v: number) =>
-                    isMasked
-                      ? "•••"
-                      : formatCompactRupiah(v).replace("Rp\u00A0", "").replace("Rp", "")
-                  }
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                />
-                <Tooltip
-                  formatter={(value: number, name: string) => [
-                    formatRupiah(value, isMasked),
-                    name === "income" ? "Pemasukan" : "Pengeluaran",
-                  ]}
-                  labelFormatter={(label, payload) => {
-                    const rowDate = (payload?.[0] as { payload?: { date?: string } } | undefined)
-                      ?.payload?.date;
-                    return rowDate ? formatShortDate(rowDate) : `Tanggal ${String(label)}`;
-                  }}
-                  contentStyle={{
-                    backgroundColor: "var(--card)",
-                    borderColor: "var(--border)",
-                    borderRadius: "10px",
-                    fontSize: "12px",
-                  }}
-                />
-                <Bar dataKey="income" fill="var(--chart-income)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="expense" fill="var(--chart-expense)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
 
-        <Card className="space-y-3 lg:col-span-5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[var(--foreground)]">
-              Pengeluaran per Kategori
-            </h2>
-            <button
-              type="button"
-              onClick={onOpenBudget}
-              className="inline-flex min-h-[44px] items-center px-1 text-xs font-semibold text-[var(--primary)] hover:underline"
-            >
-              Atur di Anggaran
-            </button>
+          <div className="lg:col-span-3 xl:min-w-[145px] xl:flex-1">
+            <Selector
+              label="Filter minggu"
+              isLabelHidden
+              value={resolvedWeekChoice === "all" ? "all" : String(resolvedWeekChoice)}
+              onChange={(val) =>
+                onFiltersChange({
+                  ...filters,
+                  weekChoice: !val || val === "all" ? "all" : Number(val),
+                })
+              }
+              width="100%"
+              options={weekOptions}
+            />
           </div>
-          {data.categoryTotals.length === 0 ? (
-            <p className="text-sm text-[var(--muted-foreground)]">
-              Belum ada pengeluaran tercatat di periode ini.
-            </p>
-          ) : (
-            <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
-              {data.categoryTotals.map((cat) => {
-                const budget = budgetByCategory.get(cat.category);
-                return (
-                  <div
-                    key={cat.category}
-                    className="space-y-1.5 border-b border-[var(--border)] pb-2.5 last:border-b-0 last:pb-0"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="min-w-0 truncate font-semibold text-[var(--foreground)]">
-                        {cat.category}
-                      </span>
-                      <span className="tabular-nums font-bold text-[var(--foreground)]">
-                        {formatRupiah(cat.total, isMasked)}
-                      </span>
-                    </div>
-                    {budget && (
-                      <div className="space-y-1">
-                        <ProgressBar
-                          value={budget.percentUsed}
-                          tone={
-                            budget.status === "over"
-                              ? "danger"
-                              : budget.status === "warning"
-                                ? "highlight"
-                                : "primary"
-                          }
-                          label={`Anggaran ${cat.category}`}
-                        />
-                        <p className="tabular-nums text-xs text-[var(--muted-foreground)]">
-                          Limit {formatRupiah(budget.limitAmount, isMasked)} ({budget.percentUsed}%)
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+
+          <div className="lg:col-span-4 xl:min-w-[135px] xl:flex-1">
+            <Selector
+              label="Filter dompet"
+              isLabelHidden
+              value={filters.walletFilter}
+              onChange={(val) => onFiltersChange({ ...filters, walletFilter: val ?? "all" })}
+              width="100%"
+              options={walletOptions}
+            />
+          </div>
+
+          <div className="lg:col-span-4 xl:min-w-[135px] xl:flex-1">
+            <Selector
+              label="Filter tipe transaksi"
+              isLabelHidden
+              value={filters.typeFilter}
+              onChange={(val) => onFiltersChange({ ...filters, typeFilter: val ?? "all" })}
+              width="100%"
+              options={typeOptions}
+            />
+          </div>
+
+          <div className="lg:col-span-4 xl:min-w-[140px] xl:flex-1">
+            <Selector
+              label="Filter kategori"
+              isLabelHidden
+              value={filters.categoryFilter}
+              onChange={(val) => onFiltersChange({ ...filters, categoryFilter: val ?? "all" })}
+              width="100%"
+              options={categoryOptions}
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 lg:col-span-4 xl:shrink-0">
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex h-8 items-center rounded-[9px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-bold text-[var(--foreground)] transition-colors hover:border-[var(--color-border-emphasized)]"
+              >
+                Reset
+              </button>
+            )}
+
+            <fieldset className="m-0 inline-flex items-center rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-0.5">
+              <legend className="sr-only">Mode tampilan daftar transaksi</legend>
+              <button
+                type="button"
+                onClick={() => setViewMode("card")}
+                aria-pressed={viewMode === "card"}
+                className={`h-7 rounded-[8px] px-2.5 text-xs font-bold transition-colors ${
+                  viewMode === "card"
+                    ? "bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)]"
+                    : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                }`}
+              >
+                Kartu
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("table")}
+                aria-pressed={viewMode === "table"}
+                className={`h-7 rounded-[8px] px-2.5 text-xs font-bold transition-colors ${
+                  viewMode === "table"
+                    ? "bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)]"
+                    : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                }`}
+              >
+                Tabel
+              </button>
+            </fieldset>
+          </div>
+        </div>
       </div>
 
       {/* Transaction List */}
       {data.transactions.length === 0 ? (
         <StateView
           kind="empty"
-          icon={<TransactionsIcon className="w-6 h-6" />}
+          icon={<TransactionsIcon className="h-6 w-6" />}
           title="Belum Ada Transaksi di Periode Ini"
           description="Catat pengeluaran, pemasukan, atau transfer pertama Anda untuk periode ini."
           actionLabel="Catat Transaksi Pertama"
@@ -710,108 +777,52 @@ export function TransactionsPage({
         />
       ) : groupedByDay.length === 0 ? (
         <StateView
-          kind={!hasActiveFilter && resolvedWeekChoice === "all" ? "empty" : "filtered-empty"}
-          icon={<TransactionsIcon className="w-6 h-6" />}
+          kind={!hasActiveFilter ? "empty" : "filtered-empty"}
+          icon={<TransactionsIcon className="h-6 w-6" />}
           title={
-            !hasActiveFilter && resolvedWeekChoice === "all"
+            !hasActiveFilter
               ? "Belum Ada Transaksi di Periode Ini"
-              : resolvedWeekChoice !== "all"
+              : resolvedWeekChoice !== "all" && activeModalFilterCount === 1 && !filters.search.trim()
                 ? `Belum ada transaksi di ${weeks.find((w) => w.index === resolvedWeekChoice)?.label ?? "minggu ini"}`
                 : "Tidak ada transaksi yang cocok dengan filter"
           }
           description={
-            !hasActiveFilter && resolvedWeekChoice === "all"
-              ? "Mulai catat transaksi pertama Anda untuk melihat laju cashflow dan sisa jatah belanja harian."
-              : resolvedWeekChoice !== "all"
-                ? "Anda bisa kembali melihat seluruh transaksi siklus ini atau mencatat transaksi baru."
-                : "Ubah kata kunci pencarian atau reset filter untuk melihat semua transaksi."
+            !hasActiveFilter
+              ? "Mulai catat transaksi pertama Anda untuk memantau mutasi di siklus ini."
+              : "Ubah kata kunci pencarian atau reset filter untuk menampilkan semua mutasi."
           }
-          actionLabel={
-            !hasActiveFilter && resolvedWeekChoice === "all"
-              ? "Catat Transaksi Pertama"
-              : resolvedWeekChoice !== "all"
-                ? "Tampilkan Semua Transaksi Siklus Ini"
-                : hasActiveFilter
-                  ? "Reset Filter"
-                  : undefined
-          }
-          onAction={
-            !hasActiveFilter && resolvedWeekChoice === "all"
-              ? onAddTransaction
-              : resolvedWeekChoice !== "all"
-                ? () => onFiltersChange({ ...filters, weekChoice: "all" })
-                : hasActiveFilter
-                  ? resetFilters
-                  : undefined
-          }
+          actionLabel={!hasActiveFilter ? "Catat Transaksi Pertama" : "Reset Filter"}
+          onAction={!hasActiveFilter ? onAddTransaction : resetFilters}
         />
       ) : (
-        <div className="space-y-4">
-          {/* Desktop View Switcher & Bulk Action Bar */}
-          <div className="hidden md:flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {selectedIds.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-2 rounded-[14px] border border-[var(--primary)]/30 bg-[var(--primary)]/10 px-3 py-1.5">
-                  <span className="text-xs font-bold text-[var(--foreground)] tabular-nums">
-                    {selectedIds.length} transaksi dipilih
-                  </span>
-                  <Button
-                    variant="danger"
-                    onClick={() => setBulkDeleteConfirmOpen(true)}
-                    disabled={bulkDeleteMutation.isPending}
-                    className="min-h-[36px] px-3 py-1 text-xs"
-                  >
-                    <TrashIcon className="w-3.5 h-3.5" />
-                    <span>Hapus Terpilih ({selectedIds.length})</span>
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    onClick={() => setSelectedIds([])}
-                    className="min-h-[36px] px-2.5 py-1 text-xs"
-                  >
-                    Batal Pilih
-                  </Button>
-                </div>
-              ) : (
-                <span className="text-xs font-semibold text-[var(--muted-foreground)] tabular-nums">
-                  {countLabel}
-                </span>
-              )}
+        <div className="space-y-3">
+          {/* Contextual Bulk Selection Bar (only appears when rows are checked in Table Mode) */}
+          {selectedIds.length > 0 && (
+            <div className="hidden items-center justify-between gap-2 rounded-[14px] border border-[var(--primary)]/30 bg-[var(--primary)]/10 px-3.5 py-2 md:flex">
+              <span className="tabular-nums text-xs font-bold text-[var(--foreground)]">
+                {selectedIds.length} transaksi dipilih
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setBulkDeleteConfirmOpen(true)}
+                  disabled={bulkDeleteMutation.isPending}
+                >
+                  <TrashIcon className="h-3.5 w-3.5" />
+                  <span>Hapus Terpilih ({selectedIds.length})</span>
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setSelectedIds([])}>
+                  Batal Pilih
+                </Button>
+              </div>
             </div>
-
-            <fieldset className="inline-flex items-center rounded-[12px] border border-[var(--control-border)] bg-[var(--card)] p-1 m-0">
-              <legend className="sr-only">Mode tampilan daftar transaksi</legend>
-              <button
-                type="button"
-                onClick={() => setViewMode("card")}
-                aria-pressed={viewMode === "card"}
-                className={`min-h-[36px] rounded-[8px] px-3 text-xs font-bold transition-colors ${
-                  viewMode === "card"
-                    ? "bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)]"
-                    : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                }`}
-              >
-                Kartu
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("table")}
-                aria-pressed={viewMode === "table"}
-                className={`min-h-[36px] rounded-[8px] px-3 text-xs font-bold transition-colors ${
-                  viewMode === "table"
-                    ? "bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)]"
-                    : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                }`}
-              >
-                Tabel
-              </button>
-            </fieldset>
-          </div>
+          )}
 
           {/* Desktop Compact Table Mode */}
           {viewMode === "table" && (
             <div className="hidden md:block">
-              <Card className="p-0 overflow-hidden">
+              <Card className="overflow-hidden p-0">
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
@@ -825,13 +836,13 @@ export function TransactionsPage({
                             size="sm"
                           />
                         </th>
-                        <th className="px-3 py-3 whitespace-nowrap">Tanggal</th>
+                        <th className="whitespace-nowrap px-3 py-3">Tanggal</th>
                         <th className="px-3 py-3">Merchant / Catatan</th>
-                        <th className="px-3 py-3 whitespace-nowrap">Kategori</th>
-                        <th className="px-3 py-3 whitespace-nowrap">Dompet</th>
-                        <th className="px-3 py-3 whitespace-nowrap">Status</th>
-                        <th className="px-3 py-3 text-right whitespace-nowrap">Nominal</th>
-                        <th className="px-3 py-3 text-right whitespace-nowrap">Aksi Cepat</th>
+                        <th className="whitespace-nowrap px-3 py-3">Kategori</th>
+                        <th className="whitespace-nowrap px-3 py-3">Dompet</th>
+                        <th className="whitespace-nowrap px-3 py-3">Status</th>
+                        <th className="whitespace-nowrap px-3 py-3 text-right">Nominal</th>
+                        <th className="whitespace-nowrap px-3 py-3 text-right">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border)]">
@@ -882,31 +893,31 @@ export function TransactionsPage({
                                 size="sm"
                               />
                             </td>
-                            <td className="px-3 py-2.5 whitespace-nowrap text-xs font-medium text-[var(--muted-foreground)] tabular-nums">
+                            <td className="tabular-nums whitespace-nowrap px-3 py-2.5 text-xs font-medium text-[var(--muted-foreground)]">
                               {formatShortDate(tx.transactionDate)}
                             </td>
-                            <td className="px-3 py-2.5 max-w-[280px]">
-                              <div className="font-bold text-[var(--foreground)] truncate">
+                            <td className="max-w-[280px] px-3 py-2.5">
+                              <div className="truncate font-bold text-[var(--foreground)]">
                                 {titleText}
                               </div>
                               {tx.note && !isAutoNote(tx) && (
-                                <p className="text-xs text-[var(--muted-foreground)] truncate">
+                                <p className="truncate text-xs text-[var(--muted-foreground)]">
                                   {tx.note}
                                 </p>
                               )}
                               {tx.splits && tx.splits.length > 0 && (
-                                <p className="text-[11px] text-[var(--muted-foreground)] truncate">
+                                <p className="truncate text-[11px] text-[var(--muted-foreground)]">
                                   Split: {tx.splits.map((s) => s.category).join(", ")}
                                 </p>
                               )}
                             </td>
-                            <td className="px-3 py-2.5 whitespace-nowrap text-xs font-semibold text-[var(--foreground)]">
+                            <td className="whitespace-nowrap px-3 py-2.5 text-xs font-semibold text-[var(--foreground)]">
                               {tx.type === "transfer" ? "Transfer" : tx.category}
                             </td>
-                            <td className="px-3 py-2.5 whitespace-nowrap">
+                            <td className="whitespace-nowrap px-3 py-2.5">
                               <Badge tone="neutral">{tx.walletName}</Badge>
                             </td>
-                            <td className="px-3 py-2.5 whitespace-nowrap">
+                            <td className="whitespace-nowrap px-3 py-2.5">
                               <div className="flex flex-wrap items-center gap-1">
                                 {tx.type === "transfer" && tx.toWalletName && (
                                   <Badge tone="primary" className="whitespace-nowrap">
@@ -950,7 +961,7 @@ export function TransactionsPage({
                                   )}
                               </div>
                             </td>
-                            <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                            <td className="whitespace-nowrap px-3 py-2.5 text-right">
                               <div className={`tabular-nums font-bold ${amountColor}`}>
                                 {amountDisplay}
                               </div>
@@ -960,7 +971,7 @@ export function TransactionsPage({
                                 </div>
                               )}
                             </td>
-                            <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                            <td className="whitespace-nowrap px-3 py-2.5 text-right">
                               <div className="inline-flex items-center justify-end gap-1">
                                 {canSplitPay && (
                                   <button
@@ -968,9 +979,9 @@ export function TransactionsPage({
                                     onClick={() => onSplitPay(tx)}
                                     aria-label={`Ubah ${tx.merchant} jadi cicilan bulanan`}
                                     title="Ubah Jadi Cicilan"
-                                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--control-border)] text-[var(--foreground)] hover:bg-[var(--surface)]"
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--border)] text-[var(--foreground)] transition-colors hover:bg-[var(--surface)]"
                                   >
-                                    <SplitPayIcon className="w-3.5 h-3.5" />
+                                    <SplitPayIcon className="h-3.5 w-3.5" />
                                   </button>
                                 )}
                                 {isEditable && (
@@ -979,9 +990,9 @@ export function TransactionsPage({
                                     onClick={() => onEditTransaction(tx)}
                                     aria-label={`Edit ${tx.merchant}`}
                                     title="Edit"
-                                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--control-border)] text-[var(--foreground)] hover:bg-[var(--surface)]"
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--border)] text-[var(--foreground)] transition-colors hover:bg-[var(--surface)]"
                                   >
-                                    <EditIcon className="w-3.5 h-3.5" />
+                                    <EditIcon className="h-3.5 w-3.5" />
                                   </button>
                                 )}
                                 <button
@@ -989,9 +1000,9 @@ export function TransactionsPage({
                                   onClick={() => setConfirmDeleteTxId(tx.id)}
                                   aria-label={`Hapus ${tx.merchant}`}
                                   title="Hapus transaksi"
-                                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--control-border)] text-[var(--destructive)] hover:bg-[var(--surface)]"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] border border-[var(--border)] text-[var(--destructive)] transition-colors hover:bg-[var(--surface)]"
                                 >
-                                  <TrashIcon className="w-3.5 h-3.5" />
+                                  <TrashIcon className="h-3.5 w-3.5" />
                                 </button>
                               </div>
                             </td>
@@ -1005,13 +1016,13 @@ export function TransactionsPage({
             </div>
           )}
 
-          {/* Card View (Always on Mobile, or Desktop when viewMode === "card") */}
-          <div className={viewMode === "table" ? "space-y-4 md:hidden" : "space-y-4"}>
+          {/* Day-Grouped Card View (Mobile & Desktop Default) */}
+          <div className={viewMode === "table" ? "space-y-3.5 md:hidden" : "space-y-3.5"}>
             {groupedByDay.map(([day, rows]) => {
               const dayExpense = dayOutflow(rows);
 
               return (
-                <Card key={day} className="p-0 overflow-hidden">
+                <Card key={day} className="overflow-hidden p-0">
                   <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs font-bold">
                     <span className="uppercase tracking-wide text-[var(--muted-foreground)]">
                       {formatDayHeader(day)}
@@ -1032,8 +1043,10 @@ export function TransactionsPage({
                       const isTransfer = tx.type === "transfer";
                       const isAdjustment = tx.type === "adjustment";
                       const isEditable = isIncome || isTransfer || tx.type === "expense";
-                      const isDeletableDirect = !isEditable;
-                      const isConfirmingDelete = confirmDeleteTxId === tx.id;
+                      const canSplitPay =
+                        tx.walletType === "credit_card" &&
+                        tx.type === "expense" &&
+                        !tx.isConvertedToInstallment;
                       const isSplit = Boolean(tx.splits && tx.splits.length > 0);
                       const adminFee = isTransfer ? (tx.linkedFeeTransaction?.amount ?? 0) : 0;
 
@@ -1093,19 +1106,19 @@ export function TransactionsPage({
 
                       const rowCore = (
                         <>
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <div className="flex min-w-0 flex-1 items-center gap-3">
                             <div
                               aria-hidden="true"
-                              className={`h-9 w-9 rounded-[10px] flex items-center justify-center shrink-0 text-sm font-bold ${iconClass}`}
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-sm font-bold ${iconClass}`}
                             >
                               {iconSymbol}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold text-[var(--foreground)] truncate">
+                              <p className="truncate text-sm font-semibold text-[var(--foreground)]">
                                 {titleText}
                               </p>
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <p className="text-xs text-[var(--muted-foreground)] truncate">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <p className="truncate text-xs text-[var(--muted-foreground)]">
                                   {subText}
                                 </p>
                                 {isSplit && (
@@ -1120,7 +1133,7 @@ export function TransactionsPage({
                                 )}
                               </div>
                               {visibleNote && (
-                                <p className="text-[11px] text-[var(--muted-foreground)] truncate">
+                                <p className="truncate text-[11px] text-[var(--muted-foreground)]">
                                   {visibleNote}
                                 </p>
                               )}
@@ -1134,7 +1147,7 @@ export function TransactionsPage({
                               {amountText}
                             </p>
                             {adminFee > 0 && (
-                              <p className="tabular-nums text-[10px] font-medium text-[var(--muted-foreground)] whitespace-nowrap">
+                              <p className="tabular-nums whitespace-nowrap text-[10px] font-medium text-[var(--muted-foreground)]">
                                 +Admin {formatRupiah(adminFee, isMasked)}
                               </p>
                             )}
@@ -1145,56 +1158,59 @@ export function TransactionsPage({
                       return (
                         <div
                           key={tx.id}
-                          className="px-3.5 py-2 sm:px-4 transition-colors hover:bg-[var(--surface)]/60"
+                          className="px-3.5 py-2 transition-colors hover:bg-[var(--surface)]/60 sm:px-4"
                         >
-                          <div className="flex items-center gap-2 min-h-[44px]">
+                          <div className="flex min-h-[44px] items-center gap-2.5">
                             {isEditable ? (
                               <button
                                 type="button"
                                 onClick={() => onEditTransaction(tx)}
                                 aria-label={`Edit transaksi ${titleText}`}
-                                className="flex min-w-0 flex-1 items-center justify-between gap-2.5 min-h-[44px] text-left rounded-[10px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                                className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-3 rounded-[10px] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                               >
                                 {rowCore}
                               </button>
                             ) : (
-                              <div className="flex min-w-0 flex-1 items-center justify-between gap-2.5 min-h-[44px]">
+                              <div className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-3">
                                 {rowCore}
                               </div>
                             )}
 
-                            {isDeletableDirect && !isConfirmingDelete && (
+                            {/* Quiet Inline Row Actions (Accessible Directly Without Switching to Table Mode) */}
+                            <div className="flex shrink-0 items-center gap-1 border-l border-[var(--border)] pl-2">
+                              {canSplitPay && (
+                                <button
+                                  type="button"
+                                  onClick={() => onSplitPay(tx)}
+                                  aria-label={`Ubah ${titleText} jadi cicilan bulanan`}
+                                  title="Ubah Jadi Cicilan"
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--foreground)]"
+                                >
+                                  <SplitPayIcon className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                              {isEditable && (
+                                <button
+                                  type="button"
+                                  onClick={() => onEditTransaction(tx)}
+                                  aria-label={`Edit ${titleText}`}
+                                  title="Edit"
+                                  className="hidden h-8 w-8 items-center justify-center rounded-[9px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--foreground)] sm:inline-flex"
+                                >
+                                  <EditIcon className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteTxId(tx.id)}
-                                aria-label={`Hapus ${tx.merchant}`}
+                                aria-label={`Hapus ${titleText}`}
                                 title="Hapus transaksi"
-                                className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--control-border)] text-[var(--destructive)] hover:bg-[var(--surface)] transition-colors"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--destructive)]"
                               >
-                                <TrashIcon className="w-3.5 h-3.5" />
+                                <TrashIcon className="h-3.5 w-3.5" />
                               </button>
-                            )}
-                          </div>
-
-                          {isDeletableDirect && isConfirmingDelete && (
-                            <div className="mt-2 flex items-center justify-end gap-1.5">
-                              <Button
-                                variant="danger"
-                                disabled={deleteTxMutation.isPending}
-                                onClick={() => deleteTxMutation.mutate(tx.id)}
-                                className="min-h-[36px] px-3 text-xs"
-                              >
-                                Konfirmasi Hapus
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                onClick={() => setConfirmDeleteTxId(null)}
-                                className="min-h-[36px] px-3 text-xs"
-                              >
-                                Batal
-                              </Button>
                             </div>
-                          )}
+                          </div>
                         </div>
                       );
                     })}
@@ -1204,9 +1220,8 @@ export function TransactionsPage({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[var(--muted-foreground)]">
-            <span className="tabular-nums">{countLabel}</span>
-            {txListQuery.hasNextPage && (
+          {txListQuery.hasNextPage && (
+            <div className="flex justify-center pt-2">
               <Button
                 variant="secondary"
                 disabled={txListQuery.isFetchingNextPage}
@@ -1214,8 +1229,8 @@ export function TransactionsPage({
               >
                 {txListQuery.isFetchingNextPage ? "Memuat..." : "Muat Lebih Banyak"}
               </Button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1224,17 +1239,19 @@ export function TransactionsPage({
         open={filterSheetOpen}
         onClose={() => setFilterSheetOpen(false)}
         title="Filter Transaksi"
-        subtitle="Saring daftar mutasi berdasarkan dompet, tipe, atau kategori."
+        subtitle="Saring daftar mutasi berdasarkan minggu, dompet, tipe, atau kategori."
         footer={
           <div className="flex items-center justify-between gap-2">
             <Button
               variant="ghost"
               onClick={() => {
+                setDraftWeek("all");
                 setDraftWallet("all");
                 setDraftType("all");
                 setDraftCategory("all");
                 onFiltersChange({
                   ...filters,
+                  weekChoice: "all",
                   walletFilter: "all",
                   typeFilter: "all",
                   categoryFilter: "all",
@@ -1248,6 +1265,7 @@ export function TransactionsPage({
               onClick={() => {
                 onFiltersChange({
                   ...filters,
+                  weekChoice: draftWeek,
                   walletFilter: draftWallet,
                   typeFilter: draftType,
                   categoryFilter: draftCategory,
@@ -1262,14 +1280,19 @@ export function TransactionsPage({
       >
         <div className="space-y-4">
           <Selector
+            label="Periode Minggu"
+            value={draftWeek === "all" ? "all" : String(draftWeek)}
+            onChange={(val) => setDraftWeek(!val || val === "all" ? "all" : Number(val))}
+            width="100%"
+            options={weekOptions}
+          />
+
+          <Selector
             label="Dompet"
             value={draftWallet}
             onChange={(val) => setDraftWallet(val ?? "all")}
             width="100%"
-            options={[
-              { value: "all", label: "Semua Dompet" },
-              ...data.wallets.map((w) => ({ value: String(w.id), label: w.name })),
-            ]}
+            options={walletOptions}
           />
 
           <Selector
@@ -1277,17 +1300,7 @@ export function TransactionsPage({
             value={draftType}
             onChange={(val) => setDraftType(val ?? "all")}
             width="100%"
-            options={[
-              { value: "all", label: "Semua Tipe" },
-              { value: "expense", label: "Pengeluaran" },
-              { value: "income", label: "Pemasukan" },
-              { value: "transfer", label: "Transfer" },
-              { value: "settlement", label: "Pembayaran Tagihan" },
-              { value: "debt_collection", label: "Penerimaan Piutang" },
-              { value: "loan_disbursement", label: "Pencairan Pinjaman" },
-              { value: "debt_disbursement", label: "Pemberian Pinjaman" },
-              { value: "adjustment", label: "Penyesuaian Saldo" },
-            ]}
+            options={typeOptions}
           />
 
           <Selector
@@ -1295,17 +1308,14 @@ export function TransactionsPage({
             value={draftCategory}
             onChange={(val) => setDraftCategory(val ?? "all")}
             width="100%"
-            options={[
-              { value: "all", label: "Semua Kategori" },
-              ...filterCategoryOptions.map((catName) => ({ value: catName, label: catName })),
-            ]}
+            options={categoryOptions}
           />
         </div>
       </ModalSheet>
 
-      {/* Single Row Delete Confirmation Modal for Table View */}
+      {/* Single Row Delete Confirmation Modal (Shared Across Card & Table Views) */}
       <ModalSheet
-        open={confirmDeleteTxId !== null && viewMode === "table"}
+        open={confirmDeleteTxId !== null}
         onClose={() => setConfirmDeleteTxId(null)}
         title="Hapus Transaksi?"
         subtitle="Tindakan ini akan menghapus mutasi yang dipilih dan menghitung ulang saldo dompet."

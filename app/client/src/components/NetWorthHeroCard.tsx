@@ -56,7 +56,7 @@ export function NetWorthHeroCard({
               )}
             </div>
 
-            <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
+            <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
               Aset{" "}
               <strong className="tabular-nums font-mono font-bold text-[var(--color-text-primary)]">
                 {formatRupiah(totalAssets, isMasked)}

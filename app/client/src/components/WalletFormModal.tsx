@@ -463,8 +463,8 @@ export function WalletFormModal({
   };
 
   const isCreditOrPaylater = uiType === "credit_card" || uiType === "paylater";
-  const labelClass =
-    "block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]";
+  const fieldLabelClass =
+    "text-[length:var(--text-label-size,1rem)] font-[var(--text-label-weight,500)] leading-[var(--text-label-leading,1.5)] text-[var(--color-text-primary)]";
 
   return (
     <ModalSheet
@@ -512,203 +512,239 @@ export function WalletFormModal({
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-[12px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
+            className="flex items-start gap-2 rounded-[10px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
           >
             <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        {/* 1. TIPE SELECTOR */}
-        <Selector
-          label="Tipe Dompet"
-          value={uiType}
-          isDisabled={isEditing}
-          description={isEditing ? "Tipe dompet tidak dapat diubah setelah dibuat." : undefined}
-          onChange={(val) => {
-            if (val) handleSelectType(val as WalletUiType);
-          }}
-          options={WALLET_UI_TYPES.map((t) => ({ value: t.id, label: t.label }))}
-          width="100%"
-        />
-
-        {/* 2. PENYEDIA DROPDOWN (Hidden for Cash/Tunai) */}
-        {uiType !== "cash" && (
+        {/* 1. TIPE & PENYEDIA */}
+        <div
+          className={`grid grid-cols-1 gap-3 ${uiType !== "cash" ? "sm:grid-cols-2" : ""}`}
+        >
           <Selector
-            label={uiType === "ewallet" ? "Penyedia Dompet" : "Penyedia"}
-            value={provider}
+            label="Tipe Dompet"
+            value={uiType}
+            isDisabled={isEditing}
+            description={isEditing ? "Tipe dompet tidak dapat diubah." : undefined}
             onChange={(val) => {
-              const matched = currentProviderList.find((p) => p.id === val);
-              if (matched) handleSelectProvider(matched);
+              if (val) handleSelectType(val as WalletUiType);
             }}
-            options={currentProviderList.map((p) => ({ value: p.id, label: p.name }))}
-            hasSearch
-            searchPlaceholder="Cari penyedia..."
-            emptySearchText="Penyedia tidak ditemukan"
+            options={WALLET_UI_TYPES.map((t) => ({ value: t.id, label: t.label }))}
             width="100%"
           />
-        )}
 
-        {/* 3. NAMA DOMPET */}
-        <TextInput
-          label="NAMA"
-          value={name}
-          onChange={setName}
-          isRequired
-          width="100%"
-          placeholder={
-            uiType === "bank"
-              ? "Contoh: BCA"
-              : uiType === "ewallet"
-                ? "Contoh: GoPay"
-                : isCreditOrPaylater
-                  ? "Contoh: BCA Card"
-                  : "Contoh: Tunai"
-          }
-        />
-
-        {/* 4. NOMOR REKENING (OPSIONAL) - For Bank & E-Wallet */}
-        {(uiType === "bank" || uiType === "ewallet") && (
-          <TextInput
-            label="NOMOR REKENING (OPSIONAL)"
-            value={accountNumber}
-            onChange={setAccountNumber}
-            placeholder={uiType === "ewallet" ? "No. HP / Rekening" : "No. Rekening"}
-            width="100%"
-          />
-        )}
-
-        {/* 5. PERAN DOMPET & SALDO - For Bank, E-Wallet, Tunai */}
-        {!isCreditOrPaylater && (
-          <>
+          {uiType !== "cash" && (
             <Selector
-              label="PERAN DOMPET"
-              value={role}
+              label={uiType === "ewallet" ? "Penyedia E-Wallet" : "Penyedia"}
+              value={provider}
               onChange={(val) => {
-                if (val) setRole(val as "spending" | "savings");
+                const matched = currentProviderList.find((p) => p.id === val);
+                if (matched) handleSelectProvider(matched);
               }}
+              options={currentProviderList.map((p) => ({ value: p.id, label: p.name }))}
+              hasSearch
+              searchPlaceholder="Cari penyedia..."
+              emptySearchText="Penyedia tidak ditemukan"
               width="100%"
-              options={[
-                { value: "spending", label: "Kas Harian" },
-                { value: "savings", label: "Tabungan (tidak dihitung siap pakai)" },
-              ]}
             />
+          )}
+        </div>
 
-            {isEditing && wallet && (
-              <div className="rounded-[14px] border border-dashed border-[var(--border)] bg-[var(--surface)] p-3.5 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className={labelClass}>SALDO SAAT INI</span>
-                  <strong className="tabular-nums font-mono text-base font-black text-[var(--foreground)]">
-                    {formatRupiah(wallet.balance, isMasked)}
-                  </strong>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {!onOpenReconcile && (
-                    <p className="text-[11px] text-[var(--muted-foreground)]">
-                      Gunakan Cocokkan Saldo di halaman Dompet untuk menyesuaikan saldo saat ini.
-                    </p>
-                  )}
-                  {onOpenReconcile && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onOpenReconcile(wallet);
-                      }}
-                      className="inline-flex min-h-[44px] items-center rounded-[10px] border border-[var(--control-border)] bg-[var(--card)] px-3 text-xs font-semibold text-[var(--primary)] hover:border-[var(--primary)] transition-colors"
-                    >
-                      Cocokkan Saldo
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
+        {/* 2. NAMA DOMPET & NOMOR REKENING */}
+        <div
+          className={`grid grid-cols-1 gap-3 ${
+            uiType === "bank" || uiType === "ewallet" ? "sm:grid-cols-2" : ""
+          }`}
+        >
+          <TextInput
+            label="Nama Dompet"
+            value={name}
+            onChange={setName}
+            isRequired
+            width="100%"
+            placeholder={
+              uiType === "bank"
+                ? "Contoh: BCA"
+                : uiType === "ewallet"
+                  ? "Contoh: GoPay"
+                  : isCreditOrPaylater
+                    ? "Contoh: BCA Card"
+                    : "Contoh: Tunai"
+            }
+          />
 
-            {isEditing && wallet && !openingEditOpen ? (
-              <button
-                type="button"
-                onClick={() => setOpeningEditOpen(true)}
-                className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[var(--muted-foreground)] underline-offset-4 hover:text-[var(--foreground)] hover:underline"
-              >
-                Ubah saldo awal
-              </button>
-            ) : (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className={labelClass}>
-                    {isEditing ? "SALDO AWAL" : "SALDO SAAT INI"}
-                  </span>
-                  {isEditing && wallet && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBalance(formatSignedDigitsInput(String(wallet.openingBalance)));
-                        setOpeningEditOpen(false);
-                      }}
-                      className="inline-flex min-h-[44px] items-center px-1 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                    >
-                      Batal ubah
-                    </button>
-                  )}
-                </div>
-                <RupiahInput
-                  label={isEditing ? "SALDO AWAL" : "SALDO SAAT INI"}
-                  isLabelHidden
-                  value={balance}
-                  onChange={setBalance}
-                  allowNegative={isEditing}
-                  placeholder="0"
-                />
-                {isEditing && wallet && (
-                  <p className="text-[11px] text-[var(--destructive)]">
-                    Saldo sekarang ikut berubah jadi{" "}
-                    <strong className="tabular-nums font-bold">
-                      {formatRupiah(
-                        wallet.balance + parseSignedInt(balance) - wallet.openingBalance,
-                        isMasked,
-                      )}
-                    </strong>
-                    . Untuk menyamakan dengan m-banking, pakai Cocokkan Saldo.
-                  </p>
-                )}
-              </div>
-            )}
-          </>
-        )}
-
-        {/* 6. CREDIT LIMIT & PEMAKAIAN - For Kartu Kredit & PayLater */}
-        {isCreditOrPaylater && (
-          <>
-            <RupiahInput
-              label={uiType === "paylater" ? "LIMIT PAYLATER" : "LIMIT"}
-              value={creditLimit}
-              onChange={setCreditLimit}
-              placeholder="0"
+          {(uiType === "bank" || uiType === "ewallet") && (
+            <TextInput
+              label="No. Rekening (Opsional)"
+              value={accountNumber}
+              onChange={setAccountNumber}
+              placeholder={uiType === "ewallet" ? "No. HP / Rekening" : "No. Rekening"}
+              width="100%"
             />
+          )}
+        </div>
 
-            {isEditing ? (
-              <div className="flex items-baseline justify-between gap-2 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-                <span className="text-xs text-[var(--muted-foreground)]">
-                  Pemakaian saat ini (otomatis)
-                </span>
-                <strong className="tabular-nums text-sm font-bold text-[var(--foreground)]">
-                  {formatRupiah(parsePositiveInt(pemakaian), isMasked)}
-                </strong>
-              </div>
-            ) : (
+        {/* 3. PERAN DOMPET & SALDO - For Bank, E-Wallet, Tunai */}
+        {!isCreditOrPaylater &&
+          (!isEditing ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Selector
+                label="Peran Dompet"
+                value={role}
+                onChange={(val) => {
+                  if (val) setRole(val as "spending" | "savings");
+                }}
+                width="100%"
+                options={[
+                  { value: "spending", label: "Kas Harian" },
+                  { value: "savings", label: "Tabungan Terpisah" },
+                ]}
+              />
+
               <RupiahInput
-                label="PEMAKAIAN"
-                labelTooltip="Tagihan atau pemakaian kartu kredit/paylater saat ini"
-                value={pemakaian}
-                onChange={setPemakaian}
+                label="Saldo Saat Ini"
+                value={balance}
+                onChange={setBalance}
                 placeholder="0"
               />
-            )}
+            </div>
+          ) : (
+            <>
+              <Selector
+                label="Peran Dompet"
+                value={role}
+                onChange={(val) => {
+                  if (val) setRole(val as "spending" | "savings");
+                }}
+                width="100%"
+                options={[
+                  { value: "spending", label: "Kas Harian" },
+                  { value: "savings", label: "Tabungan (tidak dihitung siap pakai)" },
+                ]}
+              />
+
+              {wallet && (
+                <div className="space-y-2 rounded-[10px] border border-dashed border-[var(--border)] bg-[var(--surface)] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--muted-foreground)]">
+                      Saldo Saat Ini
+                    </span>
+                    <strong className="tabular-nums font-mono text-base font-black text-[var(--foreground)]">
+                      {formatRupiah(wallet.balance, isMasked)}
+                    </strong>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {!onOpenReconcile && (
+                      <p className="text-xs text-[var(--muted-foreground)]">
+                        Gunakan Cocokkan Saldo di halaman Dompet untuk menyesuaikan saldo saat ini.
+                      </p>
+                    )}
+                    {onOpenReconcile && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          onClose();
+                          onOpenReconcile(wallet);
+                        }}
+                      >
+                        Cocokkan Saldo
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {wallet && !openingEditOpen ? (
+                <button
+                  type="button"
+                  onClick={() => setOpeningEditOpen(true)}
+                  className="inline-flex h-8 items-center text-xs font-semibold text-[var(--muted-foreground)] underline-offset-4 hover:text-[var(--foreground)] hover:underline"
+                >
+                  Ubah saldo awal
+                </button>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={fieldLabelClass}>Saldo Awal</span>
+                    {wallet && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBalance(formatSignedDigitsInput(String(wallet.openingBalance)));
+                          setOpeningEditOpen(false);
+                        }}
+                        className="inline-flex h-7 items-center px-1 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                      >
+                        Batal ubah
+                      </button>
+                    )}
+                  </div>
+                  <RupiahInput
+                    label="Saldo Awal"
+                    isLabelHidden
+                    value={balance}
+                    onChange={setBalance}
+                    allowNegative
+                    placeholder="0"
+                  />
+                  {wallet && (
+                    <p className="text-xs text-[var(--destructive)]">
+                      Saldo sekarang ikut berubah jadi{" "}
+                      <strong className="tabular-nums font-bold">
+                        {formatRupiah(
+                          wallet.balance + parseSignedInt(balance) - wallet.openingBalance,
+                          isMasked,
+                        )}
+                      </strong>
+                      . Untuk menyamakan dengan m-banking, pakai Cocokkan Saldo.
+                    </p>
+                  )}
+                </div>
+              )}
+            </>
+          ))}
+
+        {/* 4. CREDIT LIMIT & PEMAKAIAN - For Kartu Kredit & PayLater */}
+        {isCreditOrPaylater && (
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <RupiahInput
+                label={uiType === "paylater" ? "Limit PayLater" : "Limit Kartu"}
+                value={creditLimit}
+                onChange={setCreditLimit}
+                placeholder="0"
+              />
+
+              {isEditing ? (
+                <div className="space-y-1">
+                  <span className={fieldLabelClass}>Pemakaian Saat Ini</span>
+                  <div className="flex h-8 items-center justify-between rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-3">
+                    <span className="text-xs text-[var(--muted-foreground)]">Otomatis</span>
+                    <strong className="tabular-nums font-mono text-sm font-bold text-[var(--foreground)]">
+                      {formatRupiah(parsePositiveInt(pemakaian), isMasked)}
+                    </strong>
+                  </div>
+                </div>
+              ) : (
+                <RupiahInput
+                  label="Pemakaian Saat Ini"
+                  labelTooltip="Tagihan atau pemakaian kartu kredit/paylater saat ini"
+                  value={pemakaian}
+                  onChange={setPemakaian}
+                  placeholder="0"
+                />
+              )}
+            </div>
 
             {/* SIKLUS TAGIHAN & JATUH TEMPO */}
-            <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-3.5 space-y-3">
+            <div className="space-y-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={labelClass}>Siklus Tagihan &amp; Jatuh Tempo</span>
+                <span className="text-xs font-bold text-[var(--foreground)]">
+                  Siklus Tagihan &amp; Jatuh Tempo
+                </span>
                 <SegmentedControl
                   label="Mode hitung jatuh tempo"
                   size="sm"
@@ -732,7 +768,9 @@ export function WalletFormModal({
                 <NumberInput
                   label="Tgl Tutup Buku"
                   value={Number(cutoffDay) || 1}
-                  onChange={(val) => setCutoffDay(String(Math.max(1, Math.min(28, Math.round(val || 1)))))}
+                  onChange={(val) =>
+                    setCutoffDay(String(Math.max(1, Math.min(28, Math.round(val || 1)))))
+                  }
                   min={1}
                   max={28}
                   isIntegerOnly
@@ -791,7 +829,7 @@ export function WalletFormModal({
           </>
         )}
 
-        {/* 7. ACTIVE TOGGLE IF EDITING */}
+        {/* 5. ACTIVE TOGGLE IF EDITING */}
         {isEditing && (
           <CheckboxInput
             label="Dompet Aktif (Tampilkan di pilihan transaksi)"
@@ -800,9 +838,9 @@ export function WalletFormModal({
           />
         )}
 
-        {/* 8. DELETE CONFIRMATION BOX IF EDITING */}
+        {/* 6. DELETE CONFIRMATION BOX IF EDITING */}
         {isEditing && confirmDelete && (
-          <div className="rounded-[14px] border border-[var(--destructive)] bg-[var(--destructive)]/5 p-4 space-y-3">
+          <div className="space-y-3 rounded-[10px] border border-[var(--destructive)] bg-[var(--destructive)]/5 p-4">
             <div className="flex items-start gap-2.5 text-[var(--destructive)]">
               <AlertIcon className="w-5 h-5 shrink-0 mt-0.5" />
               <div className="space-y-1">

@@ -108,7 +108,7 @@ export function Badge({
 }) {
   const variantMap: Record<BadgeTone, BadgeVariant> = {
     neutral: "neutral",
-    primary: "blue",
+    primary: "green",
     soft: "success",
     info: "info",
     highlight: "warning",
@@ -254,6 +254,7 @@ export function ModalSheet({
       maxHeight="85dvh"
       padding={0}
       purpose="info"
+      style={{ margin: "auto" }}
     >
       <div className="flex max-h-[85dvh] flex-col">
         <div className="shrink-0 border-b border-[var(--color-border)] px-5 py-4">

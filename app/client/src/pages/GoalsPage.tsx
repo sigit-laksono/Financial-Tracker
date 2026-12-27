@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banner } from "@astryxdesign/core/Banner";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { RupiahInput, toIsoDate } from "../components/AstryxInputs";
+import { formatLongDateId, RupiahInput, toIsoDate } from "../components/AstryxInputs";
 import { api, ApiError, type GoalDto, type WalletDto } from "../lib/api";
 import {
   formatCompactRupiah,
   formatRupiah,
+  formatShortDate,
   parsePositiveInt,
 } from "../lib/format";
 import { budgetKeys } from "../lib/queryKeys";
@@ -24,7 +25,6 @@ import {
   TrashIcon,
 } from "../components/Icons";
 import { Badge, Button, Card, ModalSheet, StateView } from "../components/UI";
-import { HelpTooltip } from "../components/HelpTooltip";
 
 const POPULAR_EMOJIS = ["🎯", "🛡️", "🏠", "🚗", "✈️", "💻", "💍", "🎓", "👶", "🏖️", "💰", "📱"];
 
@@ -32,8 +32,10 @@ export function GoalsPage({ onToast }: { onToast: (msg: string) => void }) {
   const queryClient = useQueryClient();
   const { isMasked } = usePrivacyMode();
   const [goalModalOpen, setGoalModalOpen] = useState(false);
+  const [goalPresetEmergency, setGoalPresetEmergency] = useState(false);
   const [editingGoal, setEditingGoal] = useState<GoalDto | null>(null);
   const [contributeGoal, setContributeGoal] = useState<GoalDto | null>(null);
+  const [deletingGoal, setDeletingGoal] = useState<GoalDto | null>(null);
 
   const {
     data: goalsData,
@@ -63,9 +65,12 @@ export function GoalsPage({ onToast }: { onToast: (msg: string) => void }) {
     mutationFn: (id: number) => api.deleteGoal(id),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["goals"] });
-      onToast("Target tabungan berhasil dihapus");
+      const name = deletingGoal?.name ?? "Target tabungan";
+      setDeletingGoal(null);
+      onToast(`${name} berhasil dihapus`);
     },
     onError: (err) => {
+      setDeletingGoal(null);
       onToast(err instanceof ApiError ? err.message : "Gagal menghapus target.");
     },
   });
@@ -92,176 +97,304 @@ export function GoalsPage({ onToast }: { onToast: (msg: string) => void }) {
     );
   }
 
+  const totalCurrentAmount = goals.reduce((sum, g) => sum + g.currentAmount, 0);
+  const totalTargetAmount = goals.reduce((sum, g) => sum + g.targetAmount, 0);
+  const overallPercent =
+    totalTargetAmount > 0
+      ? Math.min(100, Math.round((totalCurrentAmount / totalTargetAmount) * 100))
+      : 0;
+  const completedCount = goals.filter((g) => g.percentAchieved >= 100).length;
+  const goalsWithMonthlySuggestion = goals.filter(
+    (g) => (g.monthlyTargetSuggested ?? 0) > 0 && g.remainingAmount > 0,
+  );
+  const totalMonthlySuggested = goalsWithMonthlySuggestion.reduce(
+    (sum, g) => sum + (g.monthlyTargetSuggested ?? 0),
+    0,
+  );
+
+  const totalEmergencyFunds = emergencyFund?.totalEmergencyFunds ?? 0;
+  const runwayMonths = emergencyFund?.runwayMonths ?? 0;
+  const monthlyNeedsBurn = emergencyFund?.monthlyNeedsBurnRate ?? 0;
+  const hasEmergencyGoal = goals.some((g) => g.isEmergencyFund);
+  const recommendedMaxMonths = emergencyFund?.recommendedMonthsMax ?? 6;
+  const runwayProgressPercent =
+    recommendedMaxMonths > 0
+      ? Math.min(100, Math.round((runwayMonths / recommendedMaxMonths) * 100))
+      : 0;
+
+  const emergencyStatusLabel =
+    !hasEmergencyGoal && totalEmergencyFunds === 0
+      ? "Belum Diatur"
+      : emergencyFund?.status === "excellent"
+        ? "Sangat Aman"
+        : emergencyFund?.status === "good"
+          ? "Aman"
+          : emergencyFund?.status === "warning"
+            ? "Waspada"
+            : "Perlu Diisi";
+
+  const kpiSizeClass = (text: string) => {
+    if (text.length >= 14) return "text-[1.35rem] sm:text-[1.5rem] 2xl:text-[1.7rem]";
+    if (text.length >= 11) return "text-[1.5rem] sm:text-[1.65rem] 2xl:text-[1.85rem]";
+    return "text-[1.7rem] sm:text-[1.9rem] 2xl:text-[2.1rem]";
+  };
+
+  const totalCurrentText = formatRupiah(totalCurrentAmount, isMasked);
+  const monthlySuggestedText =
+    totalMonthlySuggested > 0
+      ? formatRupiah(totalMonthlySuggested, isMasked)
+      : goals.length > 0 && completedCount === goals.length
+        ? "Tercapai"
+        : "Fleksibel";
+
+  const openNewGoal = (presetEmergency = false) => {
+    setEditingGoal(null);
+    setGoalPresetEmergency(presetEmergency);
+    setGoalModalOpen(true);
+  };
+
   return (
     <div className="space-y-6 pb-6 sm:pb-8">
-      {/* Page Heading */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-extrabold text-[var(--foreground)]">Target & Goals</h1>
+      {/* Editorial Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <h1 className="text-3xl font-extrabold leading-[1.08] tracking-tight text-[var(--foreground)] sm:text-[2.2rem]">
+          Target &amp; <span className="text-[var(--color-accent)]">impian.</span>
+        </h1>
 
-        {goals.length > 0 && (
-          <Button
-            onClick={() => {
-              setEditingGoal(null);
-              setGoalModalOpen(true);
-            }}
-            className="w-full sm:w-auto justify-center gap-2"
-          >
-            <PlusIcon className="w-4 h-4" />
-            <span>Buat Target Baru</span>
-          </Button>
-        )}
+        <Button
+          onClick={() => openNewGoal(false)}
+          className="w-full justify-center gap-2 sm:w-auto"
+        >
+          <PlusIcon className="h-4 w-4" />
+          <span>Buat Target Baru</span>
+        </Button>
       </div>
 
-      {/* Hero Card Dana Darurat & Runway Ketahanan */}
-      <div className="relative overflow-hidden rounded-[24px] border border-[var(--hero-border)] bg-[var(--hero-bg)] text-[var(--hero-card-foreground)] p-6 sm:p-8 shadow-sm transition-all">
-        <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--hero-border)] bg-[var(--hero-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--hero-card-foreground)]">
-                <ShieldIcon className="w-3.5 h-3.5 text-[var(--primary)]" />
-                <span>Daya Tahan Dana Darurat</span>
-                <HelpTooltip
-                  title="Daya Tahan Dana Darurat (Runway)"
-                  content="Berapa bulan Anda dapat bertahan hidup dengan pos kebutuhan bulanan saat ini jika terjadi kehilangan penghasilan secara tiba-tiba."
-                />
-              </div>
-              <Badge
-                tone={
-                  isMasked
-                    ? "neutral"
-                    : emergencyFund?.status === "excellent" || emergencyFund?.status === "good"
-                      ? "soft"
-                      : emergencyFund?.status === "warning"
-                        ? "highlight"
-                        : "danger"
-                }
-                className="text-[11px] font-bold px-2 py-0.5"
-              >
-                {emergencyFund?.status === "excellent"
-                  ? "Sangat Aman (≥ 6 Bulan)"
-                  : emergencyFund?.status === "good"
-                    ? "Aman (3-6 Bulan)"
-                    : emergencyFund?.status === "warning"
-                      ? "Waspada (1-3 Bulan)"
-                      : "Kritis (< 1 Bulan)"}
-              </Badge>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <p className="font-mono text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-[var(--hero-card-foreground)] tabular-nums">
-                {formatRupiah(emergencyFund?.totalEmergencyFunds ?? 0, isMasked)}
-              </p>
-            </div>
+      {/* Row 1: 3 Bento Summary Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {/* Green: Total Terkumpul */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-green-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[172px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-green-bg)] p-5 text-[var(--bento-green-fg)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              Total Terkumpul
+            </span>
+            <span
+              className="inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-bold"
+              style={{ backgroundColor: "var(--bento-green-chip)" }}
+            >
+              {totalTargetAmount > 0 ? `${overallPercent}%` : `${goals.length} target`}
+            </span>
           </div>
 
-          <div className="flex flex-col items-start sm:items-end gap-3">
-            <div className="rounded-[16px] border border-[var(--hero-inner-border)] bg-[var(--hero-surface)] p-4 text-left sm:text-right">
-              <span className="text-xs font-semibold text-[var(--hero-card-muted)]">
-                Ketahanan Bertahan Hidup:
-              </span>
-              <div className="flex items-baseline gap-1.5 sm:justify-end">
-                <span
-                  className={`font-mono text-3xl font-black tabular-nums ${
-                    isMasked ? "text-[var(--hero-card-foreground)]" : "text-[var(--primary)]"
-                  }`}
-                >
-                  {emergencyFund?.runwayMonths ?? 0}
-                </span>
-                <span className="text-sm font-bold text-[var(--hero-card-muted)]">Bulan</span>
-              </div>
-              <p className="text-[11px] text-[var(--hero-card-muted)] mt-0.5">
-                Rata-rata kebutuhan:{" "}
-                <strong className="text-[var(--hero-card-foreground)] tabular-nums">
-                  {formatCompactRupiah(emergencyFund?.monthlyNeedsBurnRate ?? 0, isMasked)}
-                </strong>
-                /bln
-              </p>
-            </div>
+          <div className="my-2 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-green-fg)] ${kpiSizeClass(totalCurrentText)}`}
+            >
+              {totalCurrentText}
+            </p>
           </div>
+
+          <div className="space-y-1.5">
+            {totalTargetAmount > 0 && (
+              <div className="h-2 w-full overflow-hidden rounded-full bg-black/20">
+                <div
+                  className="h-full rounded-full bg-white/85 transition-all duration-500"
+                  style={{ width: `${Math.max(totalCurrentAmount > 0 ? 6 : 0, overallPercent)}%` }}
+                />
+              </div>
+            )}
+            <p
+              className="truncate text-xs font-semibold"
+              style={{ color: "var(--bento-green-muted)" }}
+            >
+              {totalTargetAmount > 0
+                ? `dari total target ${formatRupiah(totalTargetAmount, isMasked)}`
+                : "Belum ada target tabungan tercatat"}
+            </p>
+          </div>
+        </div>
+
+        {/* Sky Blue: Daya Tahan Dana Darurat (Runway) */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-sky-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[172px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-sky-bg)] p-5 text-[var(--bento-sky-fg)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider opacity-85">
+              <ShieldIcon className="h-3.5 w-3.5" />
+              <span>Dana Darurat</span>
+            </span>
+            <span
+              className="inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-bold"
+              style={{ backgroundColor: "rgba(11, 33, 53, 0.12)" }}
+            >
+              {isMasked ? "Privasi" : emergencyStatusLabel}
+            </span>
+          </div>
+
+          <div className="my-2 flex items-baseline gap-1.5 overflow-hidden">
+            <p className="bento-kpi-value text-[1.85rem] font-extrabold text-[var(--bento-sky-fg)] sm:text-[2.1rem]">
+              {runwayMonths}
+            </p>
+            <span className="text-sm font-bold opacity-80">Bulan</span>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-black/15">
+              <div
+                className="h-full rounded-full bg-[var(--color-accent)] transition-all duration-500"
+                style={{ width: `${Math.max(runwayMonths > 0 ? 6 : 0, runwayProgressPercent)}%` }}
+              />
+            </div>
+            <p className="truncate text-xs font-semibold" style={{ color: "var(--bento-sky-muted)" }}>
+              Tersedia {formatRupiah(totalEmergencyFunds, isMasked)} · Kebutuhan{" "}
+              {formatCompactRupiah(monthlyNeedsBurn, isMasked)}/bln
+            </p>
+          </div>
+        </div>
+
+        {/* Lavender: Rekomendasi Setoran / Bulan */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-lavender-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[172px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-lavender-bg)] p-5 text-[var(--bento-lavender-fg)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              Target Nabung / Bln
+            </span>
+            <span className="text-xs font-bold opacity-80">
+              {completedCount}/{goals.length} tercapai
+            </span>
+          </div>
+
+          <div className="my-2 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-lavender-fg)] ${kpiSizeClass(monthlySuggestedText)}`}
+            >
+              {monthlySuggestedText}
+            </p>
+          </div>
+
+          <p
+            className="truncate text-xs font-semibold"
+            style={{ color: "var(--bento-lavender-muted)" }}
+          >
+            {totalMonthlySuggested > 0
+              ? `Anjuran rutin untuk ${goalsWithMonthlySuggestion.length} target bertenggat`
+              : goals.length > 0
+                ? "Tambahkan tanggal target untuk hitung setoran/bln"
+                : "Atur tenggat agar rekomendasi nabung terhitung otomatis"}
+          </p>
         </div>
       </div>
 
-      {/* Target Tabungan / Goals Grid */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2">
+      {/* Row 2: Target Tabungan / Goals Grid */}
+      <div className="space-y-3">
+        <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-base font-extrabold text-[var(--foreground)]">
-            Daftar Target Tabungan ({goals.length})
+            Daftar Target Tabungan
           </h2>
+          {goals.length > 0 && (
+            <span className="text-xs font-semibold text-[var(--muted-foreground)]">
+              {goals.length} target aktif
+            </span>
+          )}
         </div>
 
         {goals.length === 0 ? (
-          <Card className="text-center py-10 px-4 space-y-3">
-            <div className="w-12 h-12 mx-auto rounded-full bg-[var(--surface)] flex items-center justify-center text-[var(--muted-foreground)]">
-              <GoalsIcon className="w-6 h-6" />
+          <Card className="space-y-4 px-5 py-10 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-[var(--surface)] text-[var(--primary)]">
+              <GoalsIcon className="h-6 w-6" />
             </div>
-            <h3 className="text-base font-bold text-[var(--foreground)]">
-              Belum Ada Target Tabungan
-            </h3>
-            <p className="text-xs text-[var(--muted-foreground)]">
-              Buat target tabungan untuk memantau progres impian Anda.
-            </p>
-            <Button
-              onClick={() => {
-                setEditingGoal(null);
-                setGoalModalOpen(true);
-              }}
-              className="mt-1"
-            >
-              <PlusIcon className="w-4 h-4" />
-              <span>Buat Target Sekarang</span>
-            </Button>
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-[var(--foreground)]">
+                Belum Ada Target Tabungan
+              </h3>
+              <p className="mx-auto max-w-md text-xs text-[var(--muted-foreground)]">
+                Mulai dari membangun Dana Darurat 3–6 bulan pengeluaran, atau buat target tabungan
+                khusus untuk rencana keuangan Anda.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <Button onClick={() => openNewGoal(true)} className="gap-1.5">
+                <ShieldIcon className="h-4 w-4" />
+                <span>Mulai Dana Darurat</span>
+              </Button>
+              <Button variant="secondary" onClick={() => openNewGoal(false)} className="gap-1.5">
+                <PlusIcon className="h-4 w-4" />
+                <span>Buat Target Lain</span>
+              </Button>
+            </div>
           </Card>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {goals.map((g) => (
               <div
                 key={g.id}
-                className="group relative flex flex-col justify-between rounded-[18px] border border-[var(--border)] bg-[var(--card)] p-4 transition-all duration-200 hover:border-[var(--primary)] hover:shadow-md"
+                className="bento-card-lift flex flex-col justify-between rounded-[var(--radius-container)] border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[var(--surface)] text-2xl select-none">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <span className="flex h-11 w-11 shrink-0 select-none items-center justify-center rounded-[12px] bg-[var(--surface)] text-2xl">
                         {g.emoji}
                       </span>
-                      <div>
-                        <h3 className="text-sm font-bold text-[var(--foreground)] truncate max-w-[150px]">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate text-sm font-bold text-[var(--foreground)]">
                           {g.name}
                         </h3>
-                        {g.isEmergencyFund && (
-                          <Badge tone="soft" className="text-[10px] px-1.5 py-0 mt-0.5">
-                            Dana Darurat
-                          </Badge>
-                        )}
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          {g.isEmergencyFund && <Badge tone="soft">Dana Darurat</Badge>}
+                          {g.percentAchieved >= 100 && <Badge tone="primary">Tercapai</Badge>}
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
                         onClick={() => {
                           setEditingGoal(g);
+                          setGoalPresetEmergency(false);
                           setGoalModalOpen(true);
                         }}
                         aria-label={`Edit ${g.name}`}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--foreground)]"
+                        title={`Edit ${g.name}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--foreground)]"
                       >
-                        <EditIcon className="w-4 h-4" />
+                        <EditIcon className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => deleteGoalMutation.mutate(g.id)}
+                        onClick={() => setDeletingGoal(g)}
                         aria-label={`Hapus ${g.name}`}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--destructive)]"
+                        title={`Hapus ${g.name}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--destructive)]/10 hover:text-[var(--destructive)]"
                       >
-                        <TrashIcon className="w-4 h-4" />
+                        <TrashIcon className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
 
                   {/* Progress & Balances */}
                   <div className="mt-4 space-y-2">
-                    <div className="flex items-baseline justify-between text-xs">
-                      <span className="font-mono text-base font-extrabold tabular-nums text-[var(--foreground)]">
+                    <div className="flex items-baseline justify-between gap-2 text-xs">
+                      <span className="tabular-nums font-mono text-base font-extrabold text-[var(--foreground)]">
                         {formatRupiah(g.currentAmount, isMasked)}
                       </span>
                       <span className="text-[11px] font-semibold text-[var(--muted-foreground)]">
@@ -269,33 +402,31 @@ export function GoalsPage({ onToast }: { onToast: (msg: string) => void }) {
                       </span>
                     </div>
 
-                    <div className="h-2 w-full rounded-full bg-[var(--surface)] overflow-hidden">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface)]">
                       <div
                         className={`h-full rounded-full transition-all ${
-                          g.percentAchieved >= 100
+                          g.percentAchieved >= 100 || g.isEmergencyFund
                             ? "bg-[var(--chart-income)]"
-                            : g.isEmergencyFund
-                              ? "bg-[var(--chart-income)]"
-                              : "bg-[var(--primary)]"
+                            : "bg-[var(--color-accent)]"
                         }`}
                         style={{ width: `${Math.min(100, g.percentAchieved)}%` }}
                       />
                     </div>
 
-                    <div className="flex justify-between text-[11px] text-[var(--muted-foreground)] font-mono">
-                      <span>Progres: {g.percentAchieved}%</span>
-                      <span>Sisa: {formatCompactRupiah(g.remainingAmount, isMasked)}</span>
+                    <div className="flex justify-between font-mono text-[11px] text-[var(--muted-foreground)]">
+                      <span>Progres {g.percentAchieved}%</span>
+                      <span>Sisa {formatCompactRupiah(g.remainingAmount, isMasked)}</span>
                     </div>
 
                     {g.monthlyTargetSuggested && g.remainingAmount > 0 && (
-                      <div className="flex items-center gap-1.5 rounded-[8px] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] text-[var(--muted-foreground)]">
-                        <LightbulbIcon className="w-3.5 h-3.5 text-[var(--highlight)] shrink-0" />
+                      <div className="flex items-center gap-1.5 rounded-[10px] bg-[var(--surface)] px-2.5 py-1.5 text-[11px] text-[var(--muted-foreground)]">
+                        <LightbulbIcon className="h-3.5 w-3.5 shrink-0 text-[var(--highlight)]" />
                         <span>
-                          Rekomendasi:{" "}
-                          <strong className="text-[var(--foreground)] tabular-nums">
-                            {formatCompactRupiah(g.monthlyTargetSuggested, isMasked)}
+                          Saran:{" "}
+                          <strong className="tabular-nums text-[var(--foreground)]">
+                            {formatCompactRupiah(g.monthlyTargetSuggested, isMasked)}/bln
                           </strong>
-                          /bulan hingga {g.targetDate}
+                          {g.targetDate ? ` hingga ${formatShortDate(g.targetDate)}` : ""}
                         </span>
                       </div>
                     )}
@@ -303,13 +434,14 @@ export function GoalsPage({ onToast }: { onToast: (msg: string) => void }) {
                 </div>
 
                 {/* Quick Action: Setor Tabungan */}
-                <div className="mt-4 pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-[var(--muted-foreground)] truncate">
-                    {g.walletName ? `Simpan di: ${g.walletName}` : "Saldo goal gabungan"}
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                  <span className="truncate text-[11px] text-[var(--muted-foreground)]">
+                    {g.walletName ? `Dompet: ${g.walletName}` : "Saldo target gabungan"}
                   </span>
                   <Button
+                    size="sm"
                     onClick={() => setContributeGoal(g)}
-                    className="min-h-[36px] px-3 text-xs font-bold"
+                    className="min-h-[34px] px-3 text-xs font-bold"
                   >
                     Setor Dana
                   </Button>
@@ -325,6 +457,8 @@ export function GoalsPage({ onToast }: { onToast: (msg: string) => void }) {
         open={goalModalOpen}
         onClose={() => setGoalModalOpen(false)}
         goal={editingGoal}
+        presetEmergency={goalPresetEmergency}
+        suggestedEmergencyTarget={monthlyNeedsBurn > 0 ? monthlyNeedsBurn * 6 : 0}
         wallets={activeWallets}
         onSuccess={(msg) => onToast(msg)}
       />
@@ -337,6 +471,53 @@ export function GoalsPage({ onToast }: { onToast: (msg: string) => void }) {
         wallets={activeWallets}
         onSuccess={(msg) => onToast(msg)}
       />
+
+      {/* Modal Konfirmasi Hapus Target */}
+      <ModalSheet
+        open={deletingGoal !== null}
+        onClose={() => setDeletingGoal(null)}
+        title="Hapus Target Tabungan?"
+        subtitle={deletingGoal ? `Konfirmasi penghapusan target "${deletingGoal.name}"` : undefined}
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setDeletingGoal(null)}
+              disabled={deleteGoalMutation.isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={deleteGoalMutation.isPending}
+              onClick={() => {
+                if (deletingGoal) {
+                  deleteGoalMutation.mutate(deletingGoal.id);
+                }
+              }}
+            >
+              {deleteGoalMutation.isPending ? "Menghapus..." : "Ya, Hapus Target"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-2.5">
+          <p className="text-sm text-[var(--foreground)]">
+            Apakah Anda yakin ingin menghapus target <strong>{deletingGoal?.name}</strong> dengan
+            progres{" "}
+            <strong>
+              {deletingGoal ? formatRupiah(deletingGoal.currentAmount, isMasked) : ""}
+            </strong>
+            ?
+          </p>
+          <p className="text-xs text-[var(--muted-foreground)]">
+            Menghapus target hanya menghapus rencana tabungannya; saldo di dompet dan riwayat
+            transaksi Anda tidak akan hilang.
+          </p>
+        </div>
+      </ModalSheet>
     </div>
   );
 }
@@ -345,12 +526,16 @@ function GoalFormModal({
   open,
   onClose,
   goal,
+  presetEmergency = false,
+  suggestedEmergencyTarget = 0,
   wallets,
   onSuccess,
 }: {
   open: boolean;
   onClose: () => void;
   goal: GoalDto | null;
+  presetEmergency?: boolean;
+  suggestedEmergencyTarget?: number;
   wallets: WalletDto[];
   onSuccess: (msg: string) => void;
 }) {
@@ -387,6 +572,17 @@ function GoalFormModal({
           : undefined,
       );
       setNotes(goal.notes ?? "");
+    } else if (presetEmergency) {
+      setName("Dana Darurat");
+      setEmoji("🛡️");
+      setTargetAmount(
+        suggestedEmergencyTarget > 0 ? suggestedEmergencyTarget.toLocaleString("id-ID") : "",
+      );
+      setCurrentAmount("0");
+      setTargetDate("");
+      setIsEmergencyFund(true);
+      setWalletId(undefined);
+      setNotes("");
     } else {
       setName("");
       setEmoji("🎯");
@@ -397,7 +593,7 @@ function GoalFormModal({
       setWalletId(undefined);
       setNotes("");
     }
-  }, [goal, open, liquidWallets]);
+  }, [goal, open, presetEmergency, suggestedEmergencyTarget, liquidWallets]);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -451,7 +647,7 @@ function GoalFormModal({
       subtitle="Tetapkan nominal dan tanggal target untuk memantau tabungan impian Anda."
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose} disabled={saveMutation.isPending}>
+          <Button variant="secondary" onClick={onClose} disabled={saveMutation.isPending}>
             Batal
           </Button>
           <Button type="submit" form="goal-form" disabled={saveMutation.isPending}>
@@ -476,27 +672,27 @@ function GoalFormModal({
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-[14px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
+            className="flex items-start gap-2 rounded-[10px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
           >
             <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        {/* Emoji Selector */}
+        {/* Emoji Selector (symmetric 6x2 grid) */}
         <div className="space-y-1.5">
-          <span className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
-            Pilih Ikon Emoji
+          <span className="block text-[length:var(--text-label-size,1rem)] font-[var(--text-label-weight,500)] leading-[var(--text-label-leading,1.5)] text-[var(--color-text-primary)]">
+            Ikon Target
           </span>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-6 gap-2">
             {POPULAR_EMOJIS.map((em) => (
               <button
                 key={em}
                 type="button"
                 onClick={() => setEmoji(em)}
-                className={`h-11 w-11 text-xl rounded-[12px] border transition-all ${
+                className={`flex h-9 items-center justify-center rounded-[8px] border text-lg transition-colors ${
                   emoji === em
-                    ? "border-[var(--primary)] bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)] shadow-xs scale-105"
+                    ? "border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]"
                     : "border-[var(--control-border)] bg-[var(--surface)] hover:bg-[var(--card)]"
                 }`}
               >
@@ -525,7 +721,7 @@ function GoalFormModal({
           />
 
           <RupiahInput
-            label="Saldo Terkumpul Saat Ini (Rp)"
+            label="Saldo Terkumpul (Rp)"
             value={currentAmount}
             onChange={setCurrentAmount}
             placeholder="0"
@@ -534,20 +730,22 @@ function GoalFormModal({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <DateInput
-            label="Target Waktu Tercapai (Opsional)"
+            label="Target Tanggal (Opsional)"
             value={toIsoDate(targetDate)}
             onChange={(val) => setTargetDate(val ?? "")}
+            format={formatLongDateId}
+            placeholder="Pilih tanggal"
             hasClear
             width="100%"
           />
 
           <Selector
-            label="Tautkan ke Dompet (Opsional)"
+            label="Dompet Terkait (Opsional)"
             value={walletId !== undefined ? String(walletId) : ""}
             onChange={(val) => setWalletId(val ? Number(val) : undefined)}
             width="100%"
             options={[
-              { value: "", label: "Semua Dompet / Saldo Bersama" },
+              { value: "", label: "Semua Dompet" },
               ...liquidWallets.map((w) => ({ value: String(w.id), label: w.name })),
             ]}
           />
@@ -657,9 +855,7 @@ function ContributeModal({
           <Button
             type="submit"
             form="goal-contribute-form"
-            disabled={
-              contributeMutation.isPending || liquidWallets.length === 0 || isOverdraft
-            }
+            disabled={contributeMutation.isPending || liquidWallets.length === 0 || isOverdraft}
           >
             {contributeMutation.isPending ? "Menyetor..." : "Konfirmasi Setor"}
           </Button>

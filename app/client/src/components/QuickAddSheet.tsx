@@ -4,9 +4,10 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { IconButton } from "@astryxdesign/core/IconButton";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Selector, type SelectorOptionType } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { RupiahInput, toIsoDate } from "./AstryxInputs";
+import { formatLongDateId, RupiahInput, toIsoDate } from "./AstryxInputs";
 import {
   api,
   ApiError,
@@ -151,7 +152,16 @@ export function QuickAddSheet({
   const { isMasked } = usePrivacyMode();
   const baseId = useId();
   const formId = `${baseId}-form`;
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [isCompactViewport, setIsCompactViewport] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 520 : false,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 519px)");
+    const update = () => setIsCompactViewport(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const { data: presets } = useQuery({
     queryKey: ["quick-presets"],
@@ -825,8 +835,6 @@ export function QuickAddSheet({
     [currentCategories],
   );
 
-  const activeTabId = `${baseId}-tab-${mode}`;
-  const panelId = `${baseId}-panel`;
   const contextualTemplates = useMemo(
     () =>
       !editingTx && (mode === "expense" || mode === "income")
@@ -841,8 +849,97 @@ export function QuickAddSheet({
     return dt.toISOString().slice(0, 10);
   }, []);
 
-  const labelClass =
-    "block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]";
+  const fieldLabelClass =
+    "text-[length:var(--text-label-size,1rem)] font-[var(--text-label-weight,500)] leading-[var(--text-label-leading,1.5)] text-[var(--color-text-primary)]";
+
+  const renderDateField = () => (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-2">
+        <span className={fieldLabelClass}>Tanggal</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setDate(jakartaToday())}
+            className={`inline-flex h-6 items-center rounded-[6px] border px-2 text-xs font-semibold transition-colors ${
+              date === jakartaToday()
+                ? "border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]"
+                : "border-[var(--control-border)] bg-[var(--surface)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            Hari Ini
+          </button>
+          <button
+            type="button"
+            onClick={() => setDate(yesterdayIso)}
+            className={`inline-flex h-6 items-center rounded-[6px] border px-2 text-xs font-semibold transition-colors ${
+              date === yesterdayIso
+                ? "border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]"
+                : "border-[var(--control-border)] bg-[var(--surface)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            Kemarin
+          </button>
+        </div>
+      </div>
+      <DateInput
+        label="Tanggal"
+        isLabelHidden
+        value={toIsoDate(date)}
+        onChange={(val) => setDate(val ?? "")}
+        format={formatLongDateId}
+        placeholder="Pilih tanggal"
+        width="100%"
+      />
+    </div>
+  );
+
+  const renderAmountField = () => (
+    <div className="space-y-1.5">
+      <RupiahInput
+        label="Nominal (Rp)"
+        value={amountInput}
+        onChange={setAmountInput}
+        placeholder="0"
+        size="lg"
+        hasAutoFocus={!editingTx && open}
+      />
+
+      {parsedTotalAmount > 0 && (
+        <p className="text-xs font-semibold text-[var(--color-text-secondary)]">
+          {spellOutRupiah(parsedTotalAmount)}
+        </p>
+      )}
+
+      <div className="grid grid-cols-5 gap-1.5 pt-0.5">
+        {[
+          [10_000, "+10rb"],
+          [25_000, "+25rb"],
+          [50_000, "+50rb"],
+          [100_000, "+100rb"],
+        ].map(([addVal, label]) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => {
+              const current = parsePositiveInt(amountInput);
+              setAmountInput((current + (addVal as number)).toLocaleString("id-ID"));
+            }}
+            className="inline-flex h-8 items-center justify-center rounded-[8px] border border-[var(--control-border)] bg-[var(--surface)] px-1 text-xs font-bold text-[var(--foreground)] transition-colors hover:bg-[var(--card)] active:scale-[0.98]"
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={!amountInput}
+          onClick={() => setAmountInput("")}
+          className="inline-flex h-8 items-center justify-center rounded-[8px] border border-[var(--control-border)] bg-[var(--surface)] px-1 text-xs font-semibold text-[var(--muted-foreground)] transition-colors hover:text-[var(--destructive)] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Reset
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <ModalSheet
@@ -862,7 +959,7 @@ export function QuickAddSheet({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-[14px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
+              className="flex items-start gap-2 rounded-[10px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
             >
               <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
@@ -930,505 +1027,427 @@ export function QuickAddSheet({
         </div>
       }
     >
-      <form id={formId} onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6 items-start">
-          {/* Kolom Kiri (7 col): Mode, Nominal, spellOutRupiah, Chip Cepat, Merchant, Sumber Dana, Kategori */}
-          <div className="lg:col-span-7 space-y-4">
-            {!editingTx && (
-              <div
-                role="tablist"
-                aria-label="Jenis pencatatan"
-                className="grid grid-cols-4 gap-1 rounded-[14px] bg-[var(--surface)] p-1 border border-[var(--border)]"
+      <form id={formId} onSubmit={handleSubmit} className="space-y-4">
+        {/* Baris 1 (Full-width): Mode Selector */}
+        {!editingTx && (
+          <SegmentedControl
+            label="Jenis pencatatan"
+            layout="fill"
+            size="lg"
+            value={mode}
+            onChange={(val) => selectMode(val as QuickAddMode)}
+          >
+            {MODE_TABS.map((item) => (
+              <SegmentedControlItem
+                key={item.id}
+                value={item.id}
+                label={isCompactViewport ? item.shortLabel : item.fullLabel}
+              />
+            ))}
+          </SegmentedControl>
+        )}
+
+        {/* Quick Templates / Frequent Routes Strip (compact, conditional) */}
+        {contextualTemplates.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <span className="shrink-0 text-xs font-semibold text-[var(--muted-foreground)]">
+              Cepat:
+            </span>
+            {contextualTemplates.map((t) => (
+              <button
+                key={`${t.merchant}-${t.suggestedAmount}`}
+                type="button"
+                onClick={() => {
+                  selectMode(t.type);
+                  setMerchant(t.merchant);
+                  setAmountInput(t.suggestedAmount.toLocaleString("id-ID"));
+                  setCategory(t.category);
+                  setWalletId(t.walletId);
+                }}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] border border-[var(--control-border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:border-[var(--color-accent)] hover:bg-[var(--card)]"
               >
-                {MODE_TABS.map((item, index) => {
-                  const active = mode === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      ref={(el) => {
-                        tabRefs.current[index] = el;
-                      }}
-                      id={`${baseId}-tab-${item.id}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      aria-controls={panelId}
-                      tabIndex={active ? 0 : -1}
-                      onClick={() => selectMode(item.id)}
-                      onKeyDown={(e) => {
-                        if (e.key >= "1" && e.key <= "4") {
-                          e.preventDefault();
-                          const targetIdx = Number(e.key) - 1;
-                          const targetTab = MODE_TABS[targetIdx];
-                          if (targetTab) {
-                            selectMode(targetTab.id);
-                            tabRefs.current[targetIdx]?.focus();
-                          }
-                          return;
-                        }
-                        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-                        e.preventDefault();
-                        const delta = e.key === "ArrowRight" ? 1 : -1;
-                        const nextIndex = (index + delta + MODE_TABS.length) % MODE_TABS.length;
-                        const nextTab = MODE_TABS[nextIndex]!;
-                        selectMode(nextTab.id);
-                        tabRefs.current[nextIndex]?.focus();
-                      }}
-                      className={`flex h-10 sm:h-11 items-center justify-center whitespace-nowrap rounded-[10px] px-1.5 sm:px-2 text-xs font-bold transition-colors sm:text-sm ${
-                        active
-                          ? "bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)]"
-                          : "text-[var(--foreground)] hover:bg-[var(--card)]"
-                      }`}
-                    >
-                      <span className="sm:hidden">{item.shortLabel}</span>
-                      <span className="hidden sm:inline">{item.fullLabel}</span>
-                    </button>
-                  );
-                })}
+                <span className="font-bold">{t.merchant}</span>
+                <span className="text-[var(--muted-foreground)]">
+                  · {formatCompactRupiah(t.suggestedAmount, isMasked)}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {mode === "transfer" &&
+          presets?.frequentTransferRoutes &&
+          presets.frequentTransferRoutes.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+              <span className="shrink-0 text-xs font-semibold text-[var(--muted-foreground)]">
+                Rute cepat:
+              </span>
+              {presets.frequentTransferRoutes.map((route) => {
+                const isSelected =
+                  walletId === route.fromWalletId && toWalletId === route.toWalletId;
+                return (
+                  <button
+                    key={`${route.fromWalletId}->${route.toWalletId}`}
+                    type="button"
+                    onClick={() => {
+                      setWalletId(route.fromWalletId);
+                      setToWalletId(route.toWalletId);
+                      if (route.adminFee !== undefined) {
+                        setAdminFeeInput(
+                          route.adminFee > 0 ? route.adminFee.toLocaleString("id-ID") : "",
+                        );
+                      }
+                    }}
+                    className={`inline-flex h-8 shrink-0 items-center rounded-[8px] border px-2.5 text-xs font-semibold transition-colors ${
+                      isSelected
+                        ? "border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]"
+                        : "border-[var(--control-border)] bg-[var(--surface)] text-[var(--foreground)] hover:bg-[var(--card)]"
+                    }`}
+                  >
+                    {route.fromWalletName} &rarr; {route.toWalletName}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+        {/* Baris 2: Grid 2 Kolom Seimbang */}
+        {mode === "settle" ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
+              {/* Kolom Kiri (7 col): Tagihan & Dompet */}
+              <div className="space-y-4 lg:col-span-7">
+                <Selector
+                  label="Tagihan atau Cicilan yang Dibayar"
+                  value={settleTarget}
+                  onChange={(val) => {
+                    if (val) setSettleTarget(val);
+                  }}
+                  width="100%"
+                  options={(() => {
+                    const opts: SelectorOptionType[] = [];
+                    if (selectedInsts.length > 1 && settleTarget.startsWith("inst:")) {
+                      opts.push({
+                        value: settleTarget,
+                        label: `${selectedInsts.length} Angsuran Terpilih (${formatRupiah(selectedSettleBillAmount, isMasked)})`,
+                      });
+                    }
+                    if (unpaidCcCycles.length > 0) {
+                      opts.push({
+                        type: "section",
+                        title: "Tagihan Kartu Kredit",
+                        options: unpaidCcCycles.map((c) => ({
+                          value: c.key,
+                          label: `${c.walletName} · Siklus ${c.cycleKey} (${formatRupiah(c.remainingBill, isMasked)})`,
+                        })),
+                      });
+                    }
+                    if (upcomingInstallments.length > 0) {
+                      opts.push({
+                        type: "section",
+                        title: "Cicilan Utang Mendatang",
+                        options: upcomingInstallments.map((i) => ({
+                          value: `inst:${i.id}`,
+                          label: `${i.accountName} (${formatShortDate(i.dueDate)}) - ${formatRupiah(i.plannedAmount, isMasked)}`,
+                        })),
+                      });
+                    }
+                    return opts;
+                  })()}
+                  emptyText="Tidak ada cicilan atau tagihan CC yang menunggu pembayaran."
+                />
+
+                <Selector
+                  label={isReceivableSettle ? "Terima ke Dompet" : "Bayar Dari Dompet"}
+                  value={String(walletId)}
+                  onChange={(val) => {
+                    if (val) setWalletId(Number(val));
+                  }}
+                  width="100%"
+                  options={cashWallets.map((w) => ({
+                    value: String(w.id),
+                    label: `${w.name} · ${formatRupiah(w.balance, isMasked)}`,
+                  }))}
+                />
+
+                {selectedSettleBillAmount > 0 && !isSettleInsufficient && (
+                  <div className="flex items-center justify-between rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs">
+                    <span className="font-semibold text-[var(--muted-foreground)]">
+                      {isReceivableSettle ? "Nominal diterima" : "Total tagihan dibayar"}
+                    </span>
+                    <span className="tabular-nums font-mono text-sm font-extrabold text-[var(--foreground)]">
+                      {formatRupiah(selectedSettleBillAmount, isMasked)}
+                    </span>
+                  </div>
+                )}
               </div>
+
+              {/* Kolom Kanan (5 col): Tanggal & Catatan */}
+              <div className="space-y-4 lg:col-span-5">
+                {renderDateField()}
+                <TextInput
+                  label="Catatan (Opsional)"
+                  value={note}
+                  onChange={setNote}
+                  placeholder="Catatan tambahan"
+                  width="100%"
+                />
+              </div>
+            </div>
+
+            {isSettleInsufficient && selectedSettleWallet && (
+              <Banner
+                status="error"
+                title="Saldo Dompet Tidak Mencukupi!"
+                description={`Saldo ${selectedSettleWallet.name} saat ini ${formatRupiah(selectedSettleWallet.balance, isMasked)}, sedangkan tagihan sebesar ${formatRupiah(selectedSettleBillAmount, isMasked)}. Pembayaran tidak dapat diproses.`}
+                collapsible={false}
+              />
             )}
+          </div>
+        ) : mode === "transfer" ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
+              {/* Kolom Kiri (7 col): Nominal, Biaya Admin, Keterangan */}
+              <div className="space-y-4 lg:col-span-7">
+                {renderAmountField()}
 
-            <div
-              id={panelId}
-              {...(!editingTx ? { role: "tabpanel", "aria-labelledby": activeTabId } : {})}
-              className="space-y-4"
-            >
-              {mode === "settle" ? (
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Selector
-                      label="Tagihan atau Cicilan yang Dibayar"
-                      value={settleTarget}
-                      onChange={(val) => {
-                        if (val) setSettleTarget(val);
-                      }}
-                      width="100%"
-                      options={(() => {
-                        const opts: SelectorOptionType[] = [];
-                        if (selectedInsts.length > 1 && settleTarget.startsWith("inst:")) {
-                          opts.push({
-                            value: settleTarget,
-                            label: `${selectedInsts.length} Angsuran Terpilih (${formatRupiah(selectedSettleBillAmount, isMasked)})`,
-                          });
-                        }
-                        if (unpaidCcCycles.length > 0) {
-                          opts.push({
-                            type: "section",
-                            title: "Tagihan Kartu Kredit",
-                            options: unpaidCcCycles.map((c) => ({
-                              value: c.key,
-                              label: `${c.walletName} · Siklus ${c.cycleKey} (${formatRupiah(c.remainingBill, isMasked)})`,
-                            })),
-                          });
-                        }
-                        if (upcomingInstallments.length > 0) {
-                          opts.push({
-                            type: "section",
-                            title: "Cicilan Utang Mendatang",
-                            options: upcomingInstallments.map((i) => ({
-                              value: `inst:${i.id}`,
-                              label: `${i.accountName} (${formatShortDate(i.dueDate)}) - ${formatRupiah(i.plannedAmount, isMasked)}`,
-                            })),
-                          });
-                        }
-                        return opts;
-                      })()}
-                      emptyText="Tidak ada cicilan atau tagihan CC yang menunggu pembayaran."
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Selector
-                      label={isReceivableSettle ? "Terima ke Dompet" : "Bayar Dari Dompet"}
-                      value={String(walletId)}
-                      onChange={(val) => {
-                        if (val) setWalletId(Number(val));
-                      }}
-                      width="100%"
-                      options={cashWallets.map((w) => ({
-                        value: String(w.id),
-                        label: `${w.name} · ${formatRupiah(w.balance, isMasked)}`,
-                      }))}
-                    />
-                    {isSettleInsufficient && selectedSettleWallet && (
-                      <Banner
-                        status="error"
-                        title="Saldo Dompet Tidak Mencukupi!"
-                        description={`Saldo ${selectedSettleWallet.name} saat ini ${formatRupiah(selectedSettleWallet.balance, isMasked)}, sedangkan tagihan sebesar ${formatRupiah(selectedSettleBillAmount, isMasked)}. Pembayaran tidak dapat diproses.`}
-                        collapsible={false}
-                      />
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <>
-                  {/* Nominal Input & Quick Preset Buttons */}
-                  <div className="space-y-1.5">
-                    <RupiahInput
-                      label="Nominal (Rp)"
-                      value={amountInput}
-                      onChange={setAmountInput}
-                      placeholder="0"
-                      size="lg"
-                      hasAutoFocus={!editingTx && open}
-                    />
-
-                    {/* Spell-out nominal otomatis */}
-                    {parsedTotalAmount > 0 && (
-                      <p className="text-xs font-semibold text-[var(--color-text-secondary)]">
-                        {spellOutRupiah(parsedTotalAmount)}
-                      </p>
-                    )}
-
-                    {/* Preset Nominal Cepat Buttons (Zero-CLS 5-Column Grid) */}
-                    <div className="grid grid-cols-5 gap-1.5 pt-1">
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={fieldLabelClass}>Biaya Admin</span>
+                    <div className="flex items-center gap-1">
                       {[
-                        [10_000, "+10rb"],
-                        [25_000, "+25rb"],
-                        [50_000, "+50rb"],
-                        [100_000, "+100rb"],
-                      ].map(([addVal, label]) => (
-                        <button
-                          key={label}
-                          type="button"
-                          onClick={() => {
-                            const current = parsePositiveInt(amountInput);
-                            setAmountInput((current + (addVal as number)).toLocaleString("id-ID"));
-                          }}
-                          className="min-h-[40px] rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-1 text-xs font-bold text-[var(--foreground)] hover:bg-[var(--card)] active:scale-95 transition-all text-center"
-                        >
-                          {label}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        disabled={!amountInput}
-                        onClick={() => setAmountInput("")}
-                        className="min-h-[40px] rounded-[12px] border border-[var(--control-border)] bg-[var(--surface)] px-1 text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--destructive)] disabled:opacity-40 disabled:cursor-not-allowed transition-all text-center"
-                      >
-                        Reset
-                      </button>
+                        [0, "Gratis"],
+                        [2500, "2.500"],
+                        [6500, "6.500"],
+                      ].map(([feeVal, label]) => {
+                        const isSelected =
+                          (feeVal === 0 && !adminFeeInput) ||
+                          parsePositiveInt(adminFeeInput) === feeVal;
+                        return (
+                          <button
+                            key={label}
+                            type="button"
+                            onClick={() => setAdminFeeInput(feeVal === 0 ? "" : String(feeVal))}
+                            className={`inline-flex h-6 items-center rounded-[6px] border px-2 text-xs font-semibold transition-colors ${
+                              isSelected
+                                ? "border-[var(--color-accent)] bg-[var(--color-accent)] text-[var(--color-on-accent)]"
+                                : "border-[var(--control-border)] bg-[var(--surface)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
+                  <RupiahInput
+                    label="Biaya Admin"
+                    isLabelHidden
+                    value={adminFeeInput}
+                    onChange={setAdminFeeInput}
+                    placeholder="0 jika gratis"
+                  />
+                </div>
 
-                  {mode === "transfer" ? (
-                    <div className="space-y-4">
-                      {/* Chip Rute Transfer Cepat */}
-                      {presets?.frequentTransferRoutes &&
-                        presets.frequentTransferRoutes.length > 0 && (
-                          <div className="space-y-1.5">
-                            <span className={labelClass}>Rute Transfer Cepat</span>
-                            <div className="flex flex-wrap gap-2">
-                              {presets.frequentTransferRoutes.map((route) => {
-                                const isSelected =
-                                  walletId === route.fromWalletId && toWalletId === route.toWalletId;
-                                return (
-                                  <button
-                                    key={`${route.fromWalletId}->${route.toWalletId}`}
-                                    type="button"
-                                    onClick={() => {
-                                      setWalletId(route.fromWalletId);
-                                      setToWalletId(route.toWalletId);
-                                      if (route.adminFee !== undefined) {
-                                        setAdminFeeInput(
-                                          route.adminFee > 0
-                                            ? route.adminFee.toLocaleString("id-ID")
-                                            : "",
-                                        );
-                                      }
-                                    }}
-                                    className={`min-h-[40px] rounded-[12px] border px-3.5 text-xs font-semibold transition-all ${
-                                      isSelected
-                                        ? "border-[var(--primary)] bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)] shadow-xs"
-                                        : "border-[var(--control-border)] bg-[var(--surface)] text-[var(--foreground)] hover:bg-[var(--card)]"
-                                    }`}
-                                  >
-                                    {route.fromWalletName} &rarr; {route.toWalletName}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <TextInput
+                    label="Keterangan (Opsional)"
+                    value={merchant}
+                    onChange={setMerchant}
+                    placeholder="Otomatis: Transfer ke..."
+                    width="100%"
+                  />
+                  <TextInput
+                    label="Catatan (Opsional)"
+                    value={note}
+                    onChange={setNote}
+                    placeholder="Catatan tambahan"
+                    width="100%"
+                  />
+                </div>
+              </div>
 
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <Selector
-                          label="Dari Dompet"
-                          value={String(walletId)}
-                          onChange={(val) => {
-                            if (val) setWalletId(Number(val));
+              {/* Kolom Kanan (5 col): Dari Dompet, Ke Dompet, Tanggal */}
+              <div className="space-y-4 lg:col-span-5">
+                <Selector
+                  label="Dari Dompet"
+                  value={String(walletId)}
+                  onChange={(val) => {
+                    if (val) setWalletId(Number(val));
+                  }}
+                  width="100%"
+                  options={selectableWallets.map((w) => ({
+                    value: String(w.id),
+                    label: `${w.name}${!w.isActive ? " (Nonaktif)" : ""} · ${formatRupiah(w.balance, isMasked)}`,
+                  }))}
+                />
+                <Selector
+                  label="Ke Dompet"
+                  value={String(toWalletId)}
+                  onChange={(val) => {
+                    if (val) setToWalletId(Number(val));
+                  }}
+                  width="100%"
+                  options={transferToWallets.map((w) => ({
+                    value: String(w.id),
+                    label: `${w.name}${!w.isActive ? " (Nonaktif)" : ""} · ${formatRupiah(w.balance, isMasked)}`,
+                  }))}
+                />
+                {renderDateField()}
+              </div>
+            </div>
+
+            {isTransferInsufficient && selectedTransferWallet && (
+              <Banner
+                status="error"
+                title="Saldo Dompet Tidak Mencukupi!"
+                description={`Saldo ${selectedTransferWallet.name} saat ini ${formatRupiah(effectiveTransferBalance, isMasked)}, sedangkan kebutuhan transfer + admin sebesar ${formatRupiah(transferTotalNeeded, isMasked)}.`}
+                collapsible={false}
+              />
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
+              {/* Kolom Kiri (7 col): Nominal + Preset, Merchant, Catatan */}
+              <div className="space-y-4 lg:col-span-7">
+                {renderAmountField()}
+
+                <div className="space-y-2">
+                  <TextInput
+                    label={mode === "income" ? "Sumber Pemasukan" : "Merchant / Keterangan"}
+                    value={merchant}
+                    onChange={handleMerchantChange}
+                    placeholder={
+                      mode === "income" ? "Contoh: Gaji, Bonus" : "Contoh: Warung, Kopi"
+                    }
+                    width="100%"
+                  />
+
+                  {matchingSuggestions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {matchingSuggestions.slice(0, 3).map((s) => (
+                        <Button
+                          key={s.merchant}
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setMerchant(s.merchant);
+                            setCategory(s.category);
+                            setWalletId(s.walletId);
+                            if (!amountInput && s.lastUsedAmount > 0) {
+                              setAmountInput(String(s.lastUsedAmount));
+                            }
                           }}
-                          width="100%"
-                          options={selectableWallets.map((w) => ({
-                            value: String(w.id),
-                            label: `${w.name}${!w.isActive ? " (Nonaktif)" : ""} · ${formatRupiah(w.balance, isMasked)}`,
-                          }))}
-                        />
-                        <Selector
-                          label="Ke Dompet"
-                          value={String(toWalletId)}
-                          onChange={(val) => {
-                            if (val) setToWalletId(Number(val));
-                          }}
-                          width="100%"
-                          options={transferToWallets.map((w) => ({
-                            value: String(w.id),
-                            label: `${w.name}${!w.isActive ? " (Nonaktif)" : ""} · ${formatRupiah(w.balance, isMasked)}`,
-                          }))}
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-[var(--color-text-primary)]">
-                              Biaya Admin
-                            </span>
-                            <div className="flex items-center gap-1">
-                              {[
-                                [0, "Gratis"],
-                                [2500, "2.500"],
-                                [6500, "6.500"],
-                              ].map(([feeVal, label]) => (
-                                <Button
-                                  key={label}
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() =>
-                                    setAdminFeeInput(feeVal === 0 ? "" : String(feeVal))
-                                  }
-                                >
-                                  {label}
-                                </Button>
-                              ))}
-                            </div>
-                          </div>
-                          <RupiahInput
-                            label="Biaya Admin"
-                            isLabelHidden
-                            value={adminFeeInput}
-                            onChange={setAdminFeeInput}
-                            placeholder="0 jika gratis"
-                          />
-                        </div>
-                        <TextInput
-                          label="Keterangan (Opsional)"
-                          value={merchant}
-                          onChange={setMerchant}
-                          placeholder="Otomatis: Transfer ke..."
-                          width="100%"
-                        />
-                      </div>
-                      {isTransferInsufficient && selectedTransferWallet && (
-                        <Banner
-                          status="error"
-                          title="Saldo Dompet Tidak Mencukupi!"
-                          description={`Saldo ${selectedTransferWallet.name} saat ini ${formatRupiah(effectiveTransferBalance, isMasked)}, sedangkan kebutuhan transfer + admin sebesar ${formatRupiah(transferTotalNeeded, isMasked)}.`}
-                          collapsible={false}
-                        />
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      <div className="space-y-2">
-                        <TextInput
-                          label={mode === "income" ? "Sumber Pemasukan" : "Merchant / Keterangan"}
-                          value={merchant}
-                          onChange={handleMerchantChange}
-                          placeholder={
-                            mode === "income" ? "Contoh: Gaji, Bonus" : "Contoh: Warung, Kopi"
-                          }
-                          width="100%"
-                        />
-
-                        {/* Merchant auto-suggestions */}
-                        {matchingSuggestions.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {matchingSuggestions.slice(0, 3).map((s) => (
-                              <Button
-                                key={s.merchant}
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => {
-                                  setMerchant(s.merchant);
-                                  setCategory(s.category);
-                                  setWalletId(s.walletId);
-                                  if (!amountInput && s.lastUsedAmount > 0) {
-                                    setAmountInput(String(s.lastUsedAmount));
-                                  }
-                                }}
-                              >
-                                {`${s.merchant} (${s.category})`}
-                              </Button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <Selector
-                          label={mode === "income" ? "Masuk ke Dompet" : "Sumber Dana"}
-                          value={String(walletId)}
-                          onChange={(val) => {
-                            if (val) setWalletId(Number(val));
-                          }}
-                          width="100%"
-                          options={selectableWallets.map((w) => ({
-                            value: String(w.id),
-                            label: `${w.name}${!w.isActive ? " (Nonaktif)" : ""} · ${
-                              w.type === "credit_card"
-                                ? `Limit ${formatRupiah(w.balance, isMasked)}`
-                                : formatRupiah(w.balance, isMasked)
-                            }`,
-                          }))}
-                        />
-
-                        {!isSplit && (
-                          <CategoryPicker
-                            mode={mode}
-                            value={category}
-                            onChange={setCategory}
-                            categories={currentCategories}
-                            needsCategories={needsCategories}
-                            wantsCategories={wantsCategories}
-                            savingsCategories={savingsCategories}
-                          />
-                        )}
-                      </div>
-
-                      {/* Credit Card Remaining Limit Guard & Live Status */}
-                      {mode === "expense" && selectedExpenseWallet?.type === "credit_card" && (
-                        <div
-                          className={`rounded-[14px] border p-3 text-xs flex items-start gap-2 ${
-                            isCcLimitExceeded
-                              ? "border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/40 text-[var(--color-on-error-muted)]"
-                              : "border-dashed border-[var(--border)] bg-[var(--surface)] text-[var(--muted-foreground)]"
-                          }`}
                         >
-                          {isCcLimitExceeded && (
-                            <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-[var(--color-text-error)]" />
-                          )}
-                          <div className="flex-1 space-y-0.5">
-                            {isCcLimitExceeded ? (
-                              <>
-                                <p className="font-bold">Melebihi Sisa Limit Kartu Kredit!</p>
-                                <p>
-                                  Sisa limit tersedia {selectedExpenseWallet.name} saat ini{" "}
-                                  <strong>{formatRupiah(effectiveCcAvailableLimit, isMasked)}</strong>
-                                  {selectedCcCard && selectedCcCard.installmentLimitUsed > 0
-                                    ? ` (Rp ${selectedCcCard.installmentLimitUsed.toLocaleString("id-ID")} terkunci cicilan aktif)`
-                                    : ""}
-                                  . Transaksi tidak dapat disimpan kecuali ada penambahan limit kartu.
-                                </p>
-                              </>
-                            ) : (
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span>
-                                  Sisa limit tersedia{" "}
-                                  <strong className="font-mono text-[var(--foreground)]">
-                                    {formatRupiah(effectiveCcAvailableLimit, isMasked)}
-                                  </strong>{" "}
-                                  dari{" "}
-                                  {formatCompactRupiah(selectedExpenseWallet.creditLimit ?? 0, isMasked)}
-                                </span>
-                                {selectedCcCard && selectedCcCard.installmentLimitUsed > 0 && (
-                                  <span className="text-[11px] font-semibold text-[var(--highlight-text)]">
-                                    Terkunci cicilan:{" "}
-                                    {formatCompactRupiah(selectedCcCard.installmentLimitUsed, isMasked)}
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
+                          {`${s.merchant} (${s.category})`}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <TextInput
+                  label="Catatan (Opsional)"
+                  value={note}
+                  onChange={setNote}
+                  placeholder="Catatan tambahan"
+                  width="100%"
+                />
+              </div>
+
+              {/* Kolom Kanan (5 col): Sumber Dana, Kategori (lega!), Tanggal */}
+              <div className="space-y-4 lg:col-span-5">
+                <Selector
+                  label={mode === "income" ? "Masuk ke Dompet" : "Sumber Dana"}
+                  value={String(walletId)}
+                  onChange={(val) => {
+                    if (val) setWalletId(Number(val));
+                  }}
+                  width="100%"
+                  options={selectableWallets.map((w) => ({
+                    value: String(w.id),
+                    label: `${w.name}${!w.isActive ? " (Nonaktif)" : ""} · ${
+                      w.type === "credit_card"
+                        ? `Limit ${formatRupiah(w.balance, isMasked)}`
+                        : formatRupiah(w.balance, isMasked)
+                    }`,
+                  }))}
+                />
+
+                {!isSplit ? (
+                  <CategoryPicker
+                    mode={mode}
+                    value={category}
+                    onChange={setCategory}
+                    categories={currentCategories}
+                    needsCategories={needsCategories}
+                    wantsCategories={wantsCategories}
+                    savingsCategories={savingsCategories}
+                  />
+                ) : (
+                  <div className="space-y-1">
+                    <span className={fieldLabelClass}>Kategori</span>
+                    <div className="flex h-8 items-center justify-between rounded-[8px] border border-dashed border-[var(--control-border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--muted-foreground)]">
+                      <span>Dipecah ({splits.length} kategori di bawah)</span>
+                    </div>
+                  </div>
+                )}
+
+                {renderDateField()}
+              </div>
+            </div>
+
+            {/* Credit Card Remaining Limit Guard & Live Status (Full-width) */}
+            {mode === "expense" && selectedExpenseWallet?.type === "credit_card" && (
+              <div
+                className={`flex items-start gap-2 rounded-[10px] border p-3 text-xs ${
+                  isCcLimitExceeded
+                    ? "border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/40 text-[var(--color-on-error-muted)]"
+                    : "border-dashed border-[var(--border)] bg-[var(--surface)] text-[var(--muted-foreground)]"
+                }`}
+              >
+                {isCcLimitExceeded && (
+                  <AlertIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-text-error)]" />
+                )}
+                <div className="flex-1 space-y-0.5">
+                  {isCcLimitExceeded ? (
+                    <>
+                      <p className="font-bold">Melebihi Sisa Limit Kartu Kredit!</p>
+                      <p>
+                        Sisa limit tersedia {selectedExpenseWallet.name} saat ini{" "}
+                        <strong>{formatRupiah(effectiveCcAvailableLimit, isMasked)}</strong>
+                        {selectedCcCard && selectedCcCard.installmentLimitUsed > 0
+                          ? ` (Rp ${selectedCcCard.installmentLimitUsed.toLocaleString("id-ID")} terkunci cicilan aktif)`
+                          : ""}
+                        . Transaksi tidak dapat disimpan kecuali ada penambahan limit kartu.
+                      </p>
+                    </>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Sisa limit tersedia{" "}
+                        <strong className="font-mono text-[var(--foreground)]">
+                          {formatRupiah(effectiveCcAvailableLimit, isMasked)}
+                        </strong>{" "}
+                        dari {formatCompactRupiah(selectedExpenseWallet.creditLimit ?? 0, isMasked)}
+                      </span>
+                      {selectedCcCard && selectedCcCard.installmentLimitUsed > 0 && (
+                        <span className="text-[11px] font-semibold text-[var(--highlight-text)]">
+                          Terkunci cicilan:{" "}
+                          {formatCompactRupiah(selectedCcCard.installmentLimitUsed, isMasked)}
+                        </span>
                       )}
                     </div>
                   )}
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Kolom Kanan (5 col): Template Sering, Tanggal (Hari Ini/Kemarin), Catatan, Split Struk */}
-          <div className="lg:col-span-5 space-y-4">
-            {contextualTemplates.length > 0 && (
-              <div className="space-y-1.5">
-                <span className={labelClass}>
-                  {mode === "expense" ? "Template Pengeluaran Sering" : "Template Pemasukan Sering"}
-                </span>
-                <div className="flex gap-2 overflow-x-auto no-scrollbar scroll-fade-x pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">
-                  {contextualTemplates.map((t) => (
-                    <button
-                      key={`${t.merchant}-${t.suggestedAmount}`}
-                      type="button"
-                      onClick={() => {
-                        selectMode(t.type);
-                        setMerchant(t.merchant);
-                        setAmountInput(t.suggestedAmount.toLocaleString("id-ID"));
-                        setCategory(t.category);
-                        setWalletId(t.walletId);
-                      }}
-                      className="min-h-[40px] shrink-0 inline-flex items-center gap-1.5 rounded-full border border-[var(--control-border)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--foreground)] hover:border-[var(--primary)] hover:bg-[var(--card)] transition-all"
-                    >
-                      <span className="font-bold">{t.merchant}</span>
-                      <span className="text-[var(--muted-foreground)]">
-                        · {formatCompactRupiah(t.suggestedAmount, isMasked)}
-                      </span>
-                    </button>
-                  ))}
                 </div>
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className={labelClass}>Tanggal</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setDate(jakartaToday())}
-                    className={`rounded-[8px] px-2.5 py-0.5 text-[11px] font-bold border transition-colors ${
-                      date === jakartaToday()
-                        ? "border-[var(--primary)] bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)]"
-                        : "border-[var(--control-border)] bg-[var(--surface)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                    }`}
-                  >
-                    Hari Ini
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDate(yesterdayIso)}
-                    className={`rounded-[8px] px-2.5 py-0.5 text-[11px] font-bold border transition-colors ${
-                      date === yesterdayIso
-                        ? "border-[var(--primary)] bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)]"
-                        : "border-[var(--control-border)] bg-[var(--surface)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                    }`}
-                  >
-                    Kemarin
-                  </button>
-                </div>
-              </div>
-              <DateInput
-                label="Tanggal"
-                isLabelHidden
-                value={toIsoDate(date)}
-                onChange={(val) => setDate(val ?? "")}
-                width="100%"
-              />
-            </div>
-
-            <TextInput
-              label="Catatan (Opsional)"
-              value={note}
-              onChange={setNote}
-              placeholder="Catatan tambahan"
-              width="100%"
-            />
-
-            {/* Toggle Pecah Kategori (Split Struk) for expense */}
+            {/* Baris 3 (Full-width): Pecah Kategori (Split Struk) untuk Pengeluaran */}
             {mode === "expense" && (
-              <div className="space-y-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
-                <div className="flex items-center justify-between gap-2">
+              <div className="space-y-3 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <CheckboxInput
                     label="Pecah Kategori (Split Struk)"
                     value={isSplit}
@@ -1437,16 +1456,15 @@ export function QuickAddSheet({
                       if (checked && splits.length < 2) {
                         setSplits([
                           {
-                            keyId: `split-1`,
+                            keyId: "split-1",
                             category,
                             amountInput: "",
                             note: "",
                           },
                           {
-                            keyId: `split-2`,
+                            keyId: "split-2",
                             category:
-                              expenseCategories.find((c) => c.name !== category)?.name ??
-                              "Belanja",
+                              expenseCategories.find((c) => c.name !== category)?.name ?? "Belanja",
                             amountInput: "",
                             note: "",
                           },
@@ -1468,58 +1486,47 @@ export function QuickAddSheet({
                 </div>
 
                 {isSplit && (
-                  <div className="space-y-2.5 pt-1">
+                  <div className="space-y-2 border-t border-[var(--border)] pt-2.5">
                     {splits.map((s, idx) => (
                       <div
                         key={s.keyId}
-                        className="space-y-2 rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-2.5"
+                        className="grid grid-cols-1 items-center gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--card)] p-2 sm:grid-cols-12"
                       >
-                        <div className="flex items-center gap-2">
-                          <div className="min-w-0 flex-1">
-                            <Selector
-                              label={`Kategori Pecahan ${idx + 1}`}
-                              isLabelHidden
-                              size="sm"
-                              value={s.category}
-                              onChange={(val) => {
-                                if (!val) return;
-                                const next = [...splits];
-                                next[idx]!.category = val;
-                                setSplits(next);
-                              }}
-                              width="100%"
-                              options={[
-                                ...(s.category &&
-                                !expenseCategories.some((cat) => cat.name === s.category)
-                                  ? [
-                                      {
-                                        value: s.category,
-                                        label: categories.find((c) => c.name === s.category)
-                                          ?.isArchived
-                                          ? `${s.category} (Diarsipkan)`
-                                          : s.category,
-                                      },
-                                    ]
-                                  : []),
-                                ...expenseCategories.map((cat) => ({
-                                  value: cat.name,
-                                  label: cat.name,
-                                })),
-                              ]}
-                            />
-                          </div>
-                          {splits.length > 2 && (
-                            <IconButton
-                              label={`Hapus pecahan ${idx + 1}`}
-                              variant="ghost"
-                              size="sm"
-                              icon={<TrashIcon className="w-4 h-4 text-[var(--color-text-error)]" />}
-                              onClick={() => setSplits(splits.filter((_, i) => i !== idx))}
-                            />
-                          )}
+                        <div className="sm:col-span-4">
+                          <Selector
+                            label={`Kategori Pecahan ${idx + 1}`}
+                            isLabelHidden
+                            size="sm"
+                            value={s.category}
+                            onChange={(val) => {
+                              if (!val) return;
+                              const next = [...splits];
+                              next[idx]!.category = val;
+                              setSplits(next);
+                            }}
+                            width="100%"
+                            options={[
+                              ...(s.category &&
+                              !expenseCategories.some((cat) => cat.name === s.category)
+                                ? [
+                                    {
+                                      value: s.category,
+                                      label: categories.find((c) => c.name === s.category)
+                                        ?.isArchived
+                                        ? `${s.category} (Diarsipkan)`
+                                        : s.category,
+                                    },
+                                  ]
+                                : []),
+                              ...expenseCategories.map((cat) => ({
+                                value: cat.name,
+                                label: cat.name,
+                              })),
+                            ]}
+                          />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="sm:col-span-3">
                           <RupiahInput
                             label={`Nominal Pecahan ${idx + 1}`}
                             isLabelHidden
@@ -1532,6 +1539,9 @@ export function QuickAddSheet({
                               setSplits(next);
                             }}
                           />
+                        </div>
+
+                        <div className={splits.length > 2 ? "sm:col-span-4" : "sm:col-span-5"}>
                           <TextInput
                             label={`Catatan Pecahan ${idx + 1}`}
                             isLabelHidden
@@ -1546,10 +1556,24 @@ export function QuickAddSheet({
                             width="100%"
                           />
                         </div>
+
+                        {splits.length > 2 && (
+                          <div className="flex justify-end sm:col-span-1">
+                            <IconButton
+                              label={`Hapus pecahan ${idx + 1}`}
+                              variant="ghost"
+                              size="sm"
+                              icon={
+                                <TrashIcon className="h-4 w-4 text-[var(--color-text-error)]" />
+                              }
+                              onClick={() => setSplits(splits.filter((_, i) => i !== idx))}
+                            />
+                          </div>
+                        )}
                       </div>
                     ))}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                       <button
                         type="button"
                         onClick={() =>
@@ -1563,7 +1587,7 @@ export function QuickAddSheet({
                             },
                           ])
                         }
-                        className="inline-flex min-h-[36px] items-center px-2 py-1 text-xs font-bold text-[var(--primary)] hover:underline"
+                        className="inline-flex h-8 items-center rounded-[6px] px-2 text-xs font-bold text-[var(--primary)] hover:bg-[var(--card)]"
                       >
                         + Tambah Kategori Struk
                       </button>
@@ -1580,7 +1604,7 @@ export function QuickAddSheet({
                             ).toLocaleString("id-ID");
                             setSplits(next);
                           }}
-                          className="inline-flex min-h-[36px] items-center px-2 py-1 text-xs font-bold text-[var(--highlight-text)] hover:underline"
+                          className="inline-flex h-8 items-center rounded-[6px] px-2 text-xs font-bold text-[var(--highlight-text)] hover:bg-[var(--card)]"
                         >
                           Isi sisa ({formatRupiah(splitDelta)})
                         </button>
@@ -1591,7 +1615,7 @@ export function QuickAddSheet({
               </div>
             )}
           </div>
-        </div>
+        )}
       </form>
     </ModalSheet>
   );

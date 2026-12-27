@@ -63,7 +63,7 @@ export function DailyHeroCard({
 
           <div className="mt-4">
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
                 Selisih Arus Kas
               </span>
               <HelpTooltip
@@ -99,7 +99,7 @@ export function DailyHeroCard({
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--surface)] p-3">
               <span
-                className={`block text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider ${
+                className={`block text-xs font-semibold uppercase tracking-wider ${
                   isMasked ? "text-[var(--color-text-secondary)]" : "text-[var(--color-text-success)]"
                 }`}
               >
@@ -116,7 +116,7 @@ export function DailyHeroCard({
 
             <div className="rounded-[10px] border border-[var(--color-border)] bg-[var(--surface)] p-3">
               <span
-                className={`block text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider ${
+                className={`block text-xs font-semibold uppercase tracking-wider ${
                   isMasked ? "text-[var(--color-text-secondary)]" : "text-[var(--color-text-error)]"
                 }`}
               >

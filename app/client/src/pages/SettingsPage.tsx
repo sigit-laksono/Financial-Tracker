@@ -36,9 +36,11 @@ export function SettingsPage({
   return (
     <div className="space-y-6 pb-8 md:pb-0">
       <div>
-        <h1 className="text-2xl font-bold text-[var(--color-text-primary)]">Pengaturan Sistem</h1>
-        <p className="text-sm text-[var(--color-text-secondary)]">
-          Kelola keamanan akun, siklus gaji, cadangan data, dan log aktivitas.
+        <h1 className="text-3xl font-extrabold leading-[1.08] tracking-tight text-[var(--foreground)] sm:text-[2.2rem]">
+          Pengaturan <span className="text-[var(--color-accent)]">sistem.</span>
+        </h1>
+        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+          Kelola tema, keamanan PIN, siklus gajian, cadangan data, dan riwayat aktivitas.
         </p>
       </div>
 

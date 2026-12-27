@@ -1,25 +1,14 @@
-import { useState } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Card as AstryxCard } from "@astryxdesign/core/Card";
 import type { CycleMode } from "../../../shared/src/types";
 import { api, ApiError, type DashboardDto, type DebtsDto, type WalletDto } from "../lib/api";
-import { formatPeriodRangeLabel, formatRupiah, formatShortDate, shiftMonth } from "../lib/format";
-import {
-  AlertIcon,
-  AssetIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  LockIcon,
-  WalletIcon,
-} from "../components/Icons";
-import { Badge, Button, Card, ErrorBoundary, ProgressBar } from "../components/UI";
-import { DailyHeroCard } from "../components/DailyHeroCard";
-import { NetWorthHeroCard } from "../components/NetWorthHeroCard";
-import { BudgetBucketProgress } from "../components/BudgetBucketProgress";
-import { CalendarActivityGrid } from "../components/CalendarActivityGrid";
+import { formatPeriodRangeLabel, formatRupiah, jakartaToday, shiftMonth } from "../lib/format";
+import { ChevronLeftIcon, ChevronRightIcon } from "../components/Icons";
+import { Badge, ProgressBar } from "../components/UI";
 import { RecentTransactionsWidget } from "../components/RecentTransactionsWidget";
 import { RecurringBillsModal } from "../components/RecurringBillsModal";
-import { BankBadge } from "../components/BankBadge";
-import { CycleBurdenCard } from "../components/CycleBurdenCard";
+import { computeCycleBurden, CycleBurdenCard } from "../components/CycleBurdenCard";
 import { budgetKeys } from "../lib/queryKeys";
 import { usePrivacyMode } from "../lib/usePrivacyMode";
 
@@ -37,13 +26,13 @@ export function OverviewPage({
   onOpenReconcile,
   onOpenReceiveSalary,
   onOpenBudget,
-  onOpenGoals,
+  onOpenGoals: _onOpenGoals,
   onOpenAssets,
-  onReconcileWallet,
+  onReconcileWallet: _onReconcileWallet,
   onToast,
 }: {
   data: DashboardDto;
-  /** Kartu & Utang data for the Beban Siklus Ini card; the card hides until it loads. */
+  /** Kartu & Utang data for the Tagihan Jatuh Tempo card on the active cycle. */
   debts?: DebtsDto;
   cycle: CycleMode;
   period: string;
@@ -64,7 +53,7 @@ export function OverviewPage({
   const queryClient = useQueryClient();
   const { isMasked } = usePrivacyMode();
   const [isRecurringModalOpen, setIsRecurringModalOpen] = useState(false);
-  const { metrics, wallets, budgetAlerts } = data;
+  const { metrics, wallets, budgetAlerts, budgetBuckets } = data;
   const recurringBills = data.recurringBills ?? [];
 
   const { data: netWorthData } = useQuery({
@@ -95,83 +84,121 @@ export function OverviewPage({
       onToast?.(err instanceof ApiError ? err.message : "Gagal mencatat pembayaran tagihan.");
     },
   });
+
   const liquidWallets = wallets.filter((w) => w.isActive && w.type !== "credit_card");
   const spendingWallets = liquidWallets.filter((w) => w.role !== "savings");
-  const savingsWallets = liquidWallets.filter((w) => w.role === "savings");
 
   const totalSpendable = metrics.totalSpendableCash ?? metrics.totalLiquidCash ?? 0;
   const totalSavings = metrics.totalSavingsCash ?? 0;
   const daysElapsed = metrics.daysElapsed ?? 1;
   const daysTotal = metrics.daysTotal ?? 30;
+  const daysRemaining = Math.max(0, daysTotal - daysElapsed);
 
-  const pacingConfigMap: Record<
-    "hemat" | "sesuai_jalur" | "agak_boros" | "overpace",
-    { label: string; tone: "soft" | "primary" | "highlight" | "danger" }
-  > = {
-    hemat: { label: "Pacing: Hemat", tone: "soft" },
-    sesuai_jalur: { label: "Pacing: Sesuai Jalur", tone: "primary" },
-    agak_boros: { label: "Pacing: Agak Boros", tone: "highlight" },
-    overpace: { label: "Pacing: Melebihi Batas", tone: "danger" },
-  };
-  const pacingConfig = metrics.pacingStatus ? pacingConfigMap[metrics.pacingStatus] : undefined;
-  const todaySpent = data.calendarHeatmap?.find((d) => d.isToday)?.expense ?? 0;
+  const netCashflow = metrics.totalIncome - metrics.totalExpense;
+  const isSurplus = netCashflow >= 0;
+  const spendRatioPercent =
+    metrics.totalIncome > 0
+      ? Math.min(100, Math.round((metrics.totalExpense / metrics.totalIncome) * 100))
+      : metrics.totalExpense > 0
+        ? 100
+        : 0;
+
   const showBurden = data.isCurrentPeriod && Boolean(debts);
+  const today = jakartaToday();
 
-  const netWorthCard = (
-    <NetWorthHeroCard
-      totalNetWorth={totalNetWorth}
-      totalAssets={totalAssets}
-      totalLiabilities={totalLiabilities}
-      actions={
-        onOpenAssets || metrics.totalLiquidCash < 0 ? (
-          <>
-            {onOpenAssets && (
-              <Button
-                variant="secondary"
-                onClick={onOpenAssets}
-                className="min-h-[44px] text-xs px-3.5"
-              >
-                <AssetIcon className="w-4 h-4 mr-1.5" />
-                Buka Portofolio Aset
-              </Button>
-            )}
-            {metrics.totalLiquidCash < 0 && (
-              <Button
-                variant="heroOutline"
-                onClick={onOpenReconcile}
-                className="min-h-[44px] text-xs px-3"
-              >
-                <WalletIcon className="w-3.5 h-3.5" />
-                Sesuaikan Saldo Awal
-              </Button>
-            )}
-          </>
-        ) : undefined
-      }
-    />
+  const cycleBurdenSummary = useMemo(
+    () => (debts ? computeCycleBurden(debts, today, recurringBills) : null),
+    [debts, today, recurringBills],
   );
+
+  const cycleLabel =
+    data.settings.gajianStartDay === 1
+      ? "Siklus Kalender"
+      : `Siklus Tgl ${data.settings.gajianStartDay}`;
+
+  // Daily safe cash budget based on actual spendable cash across remaining days in cycle
+  const daysLeftForAllowance = Math.max(1, daysRemaining);
+  const dailySafeBudget =
+    totalSpendable > 0 ? Math.floor(totalSpendable / daysLeftForAllowance) : 0;
+  const spendableSharePercent =
+    totalSpendable + totalSavings > 0
+      ? Math.min(100, Math.max(8, Math.round((totalSpendable / (totalSpendable + totalSavings)) * 100)))
+      : totalSpendable > 0
+        ? 100
+        : 8;
+
+  const unpaidCycleTotal = cycleBurdenSummary?.cycleDebtBurden ?? 0;
+  const unpaidCycleCount = cycleBurdenSummary?.cycleObligations.length ?? 0;
+  const cashCoveragePercent =
+    unpaidCycleTotal > 0
+      ? Math.min(100, Math.max(8, Math.round((totalSpendable / unpaidCycleTotal) * 100)))
+      : 100;
+  const cashShortfall = unpaidCycleTotal - totalSpendable;
+
+  // Compact cycle budget summary for bottom-right card
+  const needsConfigured =
+    (budgetBuckets?.needs.limit ?? 0) > 0 && budgetBuckets?.needs.status !== "unconfigured";
+  const wantsConfigured =
+    (budgetBuckets?.wants.limit ?? 0) > 0 && budgetBuckets?.wants.status !== "unconfigured";
+  const savingsConfigured =
+    (budgetBuckets?.savings.target ?? 0) > 0 && budgetBuckets?.savings.status !== "unconfigured";
+
+  const totalBudgetLimit =
+    (needsConfigured ? (budgetBuckets?.needs.limit ?? 0) : 0) +
+    (wantsConfigured ? (budgetBuckets?.wants.limit ?? 0) : 0);
+  const totalBudgetSpent =
+    (needsConfigured ? (budgetBuckets?.needs.spent ?? 0) : 0) +
+    (wantsConfigured ? (budgetBuckets?.wants.spent ?? 0) : 0);
+  const budgetUsedPercent =
+    totalBudgetLimit > 0 ? Math.round((totalBudgetSpent / totalBudgetLimit) * 100) : 0;
+  const budgetRemaining = totalBudgetLimit - totalBudgetSpent;
+
+  const kpiSizeClass = (text: string) => {
+    if (text.length >= 14) return "text-[1.3rem] sm:text-[1.45rem] 2xl:text-[1.65rem]";
+    if (text.length >= 11) return "text-[1.45rem] sm:text-[1.6rem] 2xl:text-[1.8rem]";
+    return "text-[1.65rem] sm:text-[1.85rem] 2xl:text-[2.05rem]";
+  };
+
+  const netCashflowText = `${isMasked ? "" : isSurplus ? "+" : "−"}${formatRupiah(Math.abs(netCashflow), isMasked)}`;
+  const totalSpendableText = formatRupiah(totalSpendable, isMasked);
+  const burdenOrExpenseText = showBurden
+    ? formatRupiah(unpaidCycleTotal, isMasked)
+    : formatRupiah(metrics.totalExpense, isMasked);
+  const netWorthText = `${!isMasked && totalNetWorth < 0 ? "−" : ""}${formatRupiah(Math.abs(totalNetWorth), isMasked)}`;
+
+  const topCategories = data.categoryTotals.slice(0, 4);
+
   return (
     <div className="space-y-5">
-      {/* Page Heading & Period Switcher */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Editorial Hero Header + Single Cycle Indicator */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-[var(--foreground)]">Ringkasan Keuangan</h1>
-          <p className="text-xs font-medium text-[var(--muted-foreground)]">
-            {data.settings.gajianStartDay === 1
-              ? "Siklus Bulanan Kalender"
-              : `Siklus Gajian (Tgl ${data.settings.gajianStartDay})`}
-          </p>
+          <h1 className="text-3xl font-extrabold leading-[1.08] tracking-tight text-[var(--foreground)] sm:text-[2.35rem]">
+            {isMasked ? (
+              <>
+                Ringkasan <span className="text-[var(--color-accent)]">keuangan.</span>
+              </>
+            ) : isSurplus ? (
+              <>
+                Keuanganmu <span className="text-[var(--color-accent)]">surplus.</span>
+              </>
+            ) : (
+              <>
+                Arus kas <span className="text-[var(--color-text-error)]">defisit.</span>
+              </>
+            )}
+          </h1>
         </div>
 
-        <div className="flex w-full sm:w-auto items-center gap-2">
-          <div className="flex w-full sm:w-auto items-center justify-between gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-2 py-1 shadow-2xs">
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <div className="flex w-full items-center justify-between gap-1 rounded-xl border border-[var(--border)] bg-[var(--card)] px-1.5 py-1 sm:w-auto">
             <button
               type="button"
               onClick={() => onPeriodChange(shiftMonth(period, -1))}
               aria-label="Periode sebelumnya"
-              className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-full hover:bg-[var(--surface)] text-[var(--foreground)] transition-colors"
+              className="inline-flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-[9px] text-[var(--foreground)] transition-colors hover:bg-[var(--surface)]"
             >
-              <ChevronLeftIcon className="w-5 h-5" />
+              <ChevronLeftIcon className="h-4 w-4" />
             </button>
             <span className="tabular-nums whitespace-nowrap px-2.5 text-xs font-bold text-[var(--foreground)] sm:text-sm">
               {formatPeriodRangeLabel(data.periodStart, data.periodEnd)}
@@ -180,374 +207,475 @@ export function OverviewPage({
               type="button"
               onClick={() => onPeriodChange(shiftMonth(period, 1))}
               aria-label="Periode berikutnya"
-              className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-full hover:bg-[var(--surface)] text-[var(--foreground)] transition-colors"
+              className="inline-flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-[9px] text-[var(--foreground)] transition-colors hover:bg-[var(--surface)]"
             >
-              <ChevronRightIcon className="w-5 h-5" />
+              <ChevronRightIcon className="h-4 w-4" />
             </button>
           </div>
+
+          <span className="inline-flex items-center gap-1.5 rounded-[9px] border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-xs font-semibold text-[var(--foreground)]">
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full bg-[var(--color-accent)]"
+            />
+            <span>
+              {data.isCurrentPeriod
+                ? `Sisa ${daysRemaining} hari · ${cycleLabel}`
+                : `Arsip Siklus · ${cycleLabel}`}
+            </span>
+          </span>
         </div>
       </div>
 
-      {/* 1-2. Arus Kas Siklus Ini & Beban Siklus Ini (side by side on desktop) */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 items-stretch">
-        <div className="h-full xl:col-span-7">
-          <DailyHeroCard
-            dailyAllowance={metrics.dailyAllowance}
-            safeToSpend={metrics.safeToSpend}
-            upcomingCcCyclesSum={metrics.upcomingCcCyclesSum}
-            totalIncome={metrics.totalIncome}
-            totalExpense={metrics.totalExpense}
-            installmentExpense={metrics.installmentExpense}
-            todaySpent={todaySpent}
-            pacingLabel={pacingConfig?.label}
-            pacingTone={pacingConfig?.tone}
-            actions={
-              !metrics.salaryReceivedThisCycle ? (
-                <Button onClick={onOpenReceiveSalary} className="min-h-[44px] text-xs px-3">
-                  Catat Gajian
-                </Button>
-              ) : onOpenBudget ? (
-                <Button
-                  variant="secondary"
-                  onClick={onOpenBudget}
-                  className="min-h-[44px] text-xs px-3.5"
-                >
-                  Atur Anggaran
-                </Button>
-              ) : undefined
-            }
-          />
+      {/* Row 1: 4 High-Signal Bento KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Card 1: Brand Green — Arus Kas Siklus */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-green-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[192px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-green-bg)] p-5 text-[var(--bento-green-fg)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              Arus Kas Siklus
+            </span>
+            <span
+              className="inline-flex items-center rounded-lg px-2.5 py-0.5 text-[11px] font-bold"
+              style={{ backgroundColor: "var(--bento-green-chip)" }}
+            >
+              {isMasked ? "Privasi" : isSurplus ? "Surplus" : "Defisit"}
+            </span>
+          </div>
+
+          <div className="my-3 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-green-fg)] ${kpiSizeClass(netCashflowText)}`}
+            >
+              {netCashflowText}
+            </p>
+          </div>
+
+          <p className="truncate text-xs font-semibold" style={{ color: "var(--bento-green-muted)" }}>
+            Masuk {formatRupiah(metrics.totalIncome, isMasked)} · Keluar{" "}
+            {formatRupiah(metrics.totalExpense, isMasked)}
+          </p>
         </div>
-        {/* Right column on desktop: Beban Siklus Ini, then Kekayaan Bersih under it */}
-        <div className="flex flex-col gap-4 xl:col-span-5">
-          {showBurden && debts && (
+
+        {/* Card 2: Neutral Card — Kas Siap Pakai + Batas Aman Harian */}
+        <div className="bento-card-lift flex min-h-[192px] flex-col justify-between rounded-[var(--radius-container)] border border-[var(--border)] bg-[var(--card)] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-text-accent)]">
+              Kas Siap Pakai
+            </span>
+            <button
+              type="button"
+              onClick={onOpenReconcile}
+              className="text-xs font-bold text-[var(--muted-foreground)] underline-offset-4 transition-colors hover:text-[var(--foreground)] hover:underline"
+            >
+              {spendingWallets.length} dompet
+            </button>
+          </div>
+
+          <div className="my-3 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--foreground)] ${kpiSizeClass(totalSpendableText)}`}
+            >
+              {totalSpendableText}
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface)]">
+              <div
+                className="h-full rounded-full bg-[var(--color-accent)] transition-all duration-500"
+                style={{ width: `${spendableSharePercent}%` }}
+              />
+            </div>
+            <p className="truncate text-xs font-medium text-[var(--muted-foreground)]">
+              {data.isCurrentPeriod
+                ? `Batas aman ≈ ${formatRupiah(dailySafeBudget, isMasked)} / hari`
+                : totalSavings > 0
+                  ? `Tabungan terpisah ${formatRupiah(totalSavings, isMasked)}`
+                  : "Saldo dompet belanja aktif saat ini"}
+            </p>
+          </div>
+        </div>
+
+        {/* Card 3: Lavender — Sisa Tagihan Siklus + Kecukupan Kas */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-lavender-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[192px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-lavender-bg)] p-5 text-[var(--bento-lavender-fg)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              {showBurden ? "Sisa Tagihan Siklus" : "Total Pengeluaran"}
+            </span>
+            {showBurden && (
+              <span className="text-xs font-bold opacity-80">{unpaidCycleCount} tagihan</span>
+            )}
+          </div>
+
+          <div className="my-3 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-lavender-fg)] ${kpiSizeClass(burdenOrExpenseText)}`}
+            >
+              {burdenOrExpenseText}
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/15">
+              <div
+                className="h-full rounded-full bg-[var(--color-accent)] transition-all duration-500"
+                style={{
+                  width: `${showBurden ? cashCoveragePercent : Math.max(8, spendRatioPercent)}%`,
+                }}
+              />
+            </div>
+            <p
+              className="truncate text-xs font-semibold"
+              style={{ color: "var(--bento-lavender-muted)" }}
+            >
+              {showBurden
+                ? unpaidCycleTotal === 0
+                  ? "Semua tagihan siklus ini lunas"
+                  : cashShortfall > 0
+                    ? `Kurang ${formatRupiah(cashShortfall, isMasked)} dari kas siap pakai`
+                    : `Kas mencukupi · sisa ${formatRupiah(totalSpendable - unpaidCycleTotal, isMasked)}`
+                : `Pemasukan siklus ${formatRupiah(metrics.totalIncome, isMasked)}`}
+            </p>
+          </div>
+        </div>
+
+        {/* Card 4: Sky Blue — Kekayaan Bersih */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-sky-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[192px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-sky-bg)] p-5 text-[var(--bento-sky-fg)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              Kekayaan Bersih
+            </span>
+            {onOpenAssets && (
+              <button
+                type="button"
+                onClick={onOpenAssets}
+                className="text-xs font-bold underline-offset-4 hover:underline"
+              >
+                Detail
+              </button>
+            )}
+          </div>
+
+          <div className="my-2 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-sky-fg)] ${kpiSizeClass(netWorthText)}`}
+            >
+              {netWorthText}
+            </p>
+          </div>
+
+          <div className="space-y-1.5 text-xs font-bold">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#0b1c2c] text-[11px] font-bold text-white"
+                >
+                  ↑
+                </span>
+                <span style={{ color: "var(--bento-sky-muted)" }}>Aset</span>
+              </span>
+              <span className="tabular-nums font-mono">{formatRupiah(totalAssets, isMasked)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#0b1c2c] text-[11px] font-bold text-white"
+                >
+                  ↓
+                </span>
+                <span style={{ color: "var(--bento-sky-muted)" }}>Utang</span>
+              </span>
+              <span className="tabular-nums font-mono">
+                {formatRupiah(totalLiabilities, isMasked)}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2: Focused 3-Column Operational Bento Row (Zero Redundancy) */}
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+        {/* Left: Unified Tagihan Jatuh Tempo (CC + Cicilan + Tagihan Rutin) or Top Categories on Archive */}
+        <div className="lg:col-span-4">
+          {showBurden && debts ? (
             <CycleBurdenCard
               data={debts}
+              recurringBills={recurringBills}
+              title="Tagihan Jatuh Tempo"
+              subtitle={
+                unpaidCycleCount > 0
+                  ? `${unpaidCycleCount} kewajiban belum dibayar`
+                  : "Tidak ada tunggakan di siklus ini"
+              }
+              maxItems={4}
               onPayInstallment={onPayInstallment}
               onPayCcCycle={onPayCcCycle}
+              onPayRecurring={(ruleId) => payRecurringMutation.mutate(ruleId)}
+              isPayingRecurring={payRecurringMutation.isPending}
               onOpenDebts={onOpenDebts}
             />
-          )}
-          <div className="hidden xl:block xl:flex-1">{netWorthCard}</div>
-        </div>
-      </div>
-
-      {/* 3. Progres Pengeluaran */}
-      <ErrorBoundary
-        fallback={
-          <Card className="p-4 text-center text-xs text-[var(--muted-foreground)]">
-            Widget progres pengeluaran tidak dapat ditampilkan.
-          </Card>
-        }
-      >
-        <BudgetBucketProgress
-          budgetBuckets={data.budgetBuckets}
-          daysElapsed={daysElapsed}
-          daysTotal={daysTotal}
-          onOpenBudget={onOpenBudget}
-          onOpenGoals={onOpenGoals}
-        />
-      </ErrorBoundary>
-
-      {/* 4. Kas Harian & Tabungan */}
-      <section aria-labelledby="wallets-heading" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 id="wallets-heading" className="text-base font-bold text-[var(--foreground)]">
-              Kas Belanja Harian
-            </h2>
-            <p className="text-xs text-[var(--muted-foreground)]">
-              Total Siap Pakai:{" "}
-              <strong className="tabular-nums font-bold text-[var(--foreground)]">
-                {formatRupiah(totalSpendable, isMasked)}
-              </strong>
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenReconcile}
-            className="inline-flex min-h-[44px] items-center px-2 text-xs sm:text-sm font-semibold text-[var(--primary)] underline-offset-4 hover:underline"
-          >
-            Cocokkan Saldo
-          </button>
-        </div>
-
-        {spendingWallets.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-[var(--border)] p-6 text-center bg-[var(--card)]">
-            <p className="text-xs text-[var(--muted-foreground)]">
-              Belum ada dompet kas belanja. Tambahkan rekening bank, e-wallet, atau kartu kredit di
-              menu <strong className="text-[var(--foreground)]">Dompet</strong>.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {spendingWallets.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                title={`Klik untuk cocokkan saldo ${w.name}`}
-                onClick={() => (onReconcileWallet ? onReconcileWallet(w) : onOpenReconcile())}
-                className="flex flex-col justify-between rounded-[14px] border border-[var(--border)] bg-[var(--card)] p-3.5 text-left shadow-xs transition-all hover:border-[var(--primary)] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-              >
-                <div className="w-full">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <BankBadge provider={w.provider || "other"} size="sm" />
-                    <span className="text-xs font-bold text-[var(--foreground)] leading-snug break-words">
-                      {w.name}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-1.5">
-                    <Badge tone="neutral" className="text-[10px] px-1.5 py-0.5">
-                      Kas Harian
-                    </Badge>
-                  </div>
-                </div>
-
-                <p className="metric-value-compact mt-3 font-bold text-[var(--foreground)]">
-                  {formatRupiah(w.balance, isMasked)}
-                </p>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Tabungan & Simpanan Aman (Hanya jika ada dompet savings) */}
-        {savingsWallets.length > 0 && (
-          <div className="space-y-2.5 rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-[var(--foreground)] flex items-center gap-1.5">
-                  <LockIcon
-                    className={`w-4 h-4 shrink-0 ${
-                      isMasked ? "text-[var(--muted-foreground)]" : "text-[var(--chart-income)]"
-                    }`}
-                  />
-                  <span>Tabungan & Simpanan Aman</span>
-                </h3>
-                <p className="text-xs text-[var(--muted-foreground)]">
-                  Total Tersimpan:{" "}
-                  <strong
-                    className={`tabular-nums font-bold ${
-                      isMasked ? "text-[var(--foreground)]" : "text-[var(--chart-income)]"
-                    }`}
-                  >
-                    {formatRupiah(totalSavings, isMasked)}
-                  </strong>{" "}
-                  · Aman, tidak dihitung sebagai uang belanja
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {savingsWallets.map((w) => (
-                <button
-                  key={w.id}
-                  type="button"
-                  title={`Klik untuk cocokkan saldo ${w.name}`}
-                  onClick={() => (onReconcileWallet ? onReconcileWallet(w) : onOpenReconcile())}
-                  className="flex flex-col justify-between rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-3 text-left shadow-xs transition-all hover:border-[var(--primary)] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-                >
-                  <div className="w-full">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <BankBadge provider={w.provider || "other"} size="sm" />
-                      <span className="text-xs font-bold text-[var(--foreground)] leading-snug break-words">
-                        {w.name}
+          ) : (
+            <AstryxCard variant="default" padding={5} className="h-full">
+              <div className="flex h-full flex-col justify-between gap-3">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                    <div>
+                      <h2 className="text-base font-bold text-[var(--foreground)]">
+                        Pos Pengeluaran Terbesar
+                      </h2>
+                      <span className="text-xs text-[var(--muted-foreground)]">
+                        Rekap kategori di siklus ini
                       </span>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-1.5">
-                      <Badge tone="soft" className="text-[10px] px-1.5 py-0.5">
-                        Tabungan
-                      </Badge>
-                    </div>
                   </div>
 
-                  <p className="metric-value-compact mt-3 font-bold text-[var(--foreground)]">
-                    {formatRupiah(w.balance, isMasked)}
-                  </p>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
+                  {topCategories.length === 0 ? (
+                    <p className="pt-2 text-xs text-[var(--muted-foreground)]">
+                      Belum ada pengeluaran tercatat pada periode ini.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-[var(--border)]">
+                      {topCategories.map((cat) => (
+                        <div
+                          key={cat.category}
+                          className="flex items-center justify-between gap-3 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-[var(--foreground)]">
+                              {cat.category}
+                            </p>
+                            <p className="text-xs text-[var(--muted-foreground)]">
+                              {cat.count} transaksi
+                            </p>
+                          </div>
+                          <span className="tabular-nums font-mono text-sm font-bold text-[var(--foreground)]">
+                            {formatRupiah(cat.total, isMasked)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
-      {/* 5-6. Transaksi Terbaru then Kalender on phone; Kalender on the left on desktop */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
-        <div className="lg:col-span-5 lg:order-2">
+                <div className="flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs">
+                  <span className="font-semibold text-[var(--muted-foreground)]">
+                    Total pengeluaran
+                  </span>
+                  <strong className="tabular-nums font-mono text-sm font-extrabold text-[var(--foreground)]">
+                    {formatRupiah(metrics.totalExpense, isMasked)}
+                  </strong>
+                </div>
+              </div>
+            </AstryxCard>
+          )}
+        </div>
+
+        {/* Center: 4 Latest Transactions */}
+        <div className="lg:col-span-5">
           <RecentTransactionsWidget
             transactions={data.transactions}
             onOpenTransactions={onOpenTransactions}
           />
         </div>
-        <div className="lg:col-span-7 lg:order-1">
-          <ErrorBoundary
-            fallback={
-              <Card className="p-4 text-center text-xs text-[var(--muted-foreground)]">
-                Kalender aktivitas belanja tidak dapat dimuat.
-              </Card>
-            }
-          >
-            <CalendarActivityGrid
-              calendarHeatmap={data.calendarHeatmap}
-              today={data.periodStart}
-              periodStart={data.periodStart}
-              periodEnd={data.periodEnd}
-            />
-          </ErrorBoundary>
-        </div>
-      </div>
 
-      {/* Zona 3: Grid 2 Kolom Seimbang: Kewajiban Pembayaran (Kiri) & Kontrol Kredit / Peringatan (Kanan) */}
-      <div
-        className={`grid grid-cols-1 gap-5 items-start ${recurringBills.length > 0 && budgetAlerts.length > 0 ? "lg:grid-cols-2" : ""}`}
-      >
-        {/* Kolom Kiri: Komitmen Pembayaran (Tagihan Rutin) */}
-        <div className="space-y-4">
-          {/* Tagihan Rutin Siklus Ini: one link while empty, full card once bills exist */}
-          {recurringBills.length === 0 ? (
-            <button
-              type="button"
-              onClick={() => setIsRecurringModalOpen(true)}
-              className="min-h-[44px] text-xs font-semibold text-[var(--primary)] hover:underline"
-            >
-              + Tambah tagihan rutin (WiFi, listrik, langganan)
-            </button>
-          ) : (
-            <Card className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-bold text-[var(--foreground)]">
-                      Tagihan Rutin Siklus Ini
-                    </h2>
-                    {metrics.unpaidRecurringSum !== undefined && metrics.unpaidRecurringSum > 0 && (
-                      <Badge tone="highlight">
-                        Sisa: {formatRupiah(metrics.unpaidRecurringSum, isMasked)}
+        {/* Right Stack: Contextual Quick Actions (Peach) + Compact Budget Status */}
+        <div className="flex flex-col gap-4 lg:col-span-3">
+          <div
+            style={
+              {
+                "--color-text-primary": "var(--bento-peach-fg)",
+              } as CSSProperties
+            }
+            className="bento-card-lift rounded-[var(--radius-container)] bg-[var(--bento-peach-bg)] p-5 text-[var(--bento-peach-fg)]"
+          >
+            <span className="block text-[11px] font-extrabold uppercase tracking-wider opacity-75">
+              Aksi Cepat
+            </span>
+            <div className="mt-2.5 flex flex-col divide-y divide-black/10">
+              {data.isCurrentPeriod && !metrics.salaryReceivedThisCycle && (
+                <button
+                  type="button"
+                  onClick={onOpenReceiveSalary}
+                  className="group flex min-h-[42px] items-center justify-between py-2 text-left text-base font-extrabold tracking-tight transition-opacity hover:opacity-75"
+                >
+                  <span>Catat Gajian</span>
+                  <span
+                    className="transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  >
+                    →
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onOpenReconcile}
+                className="group flex min-h-[42px] items-center justify-between py-2 text-left text-base font-extrabold tracking-tight transition-opacity hover:opacity-75"
+              >
+                <span>{metrics.totalLiquidCash < 0 ? "Sesuaikan Saldo" : "Cocokkan Saldo"}</span>
+                <span
+                  className="transition-transform group-hover:translate-x-1"
+                  aria-hidden="true"
+                >
+                  →
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsRecurringModalOpen(true)}
+                className="group flex min-h-[42px] items-center justify-between py-2 text-left text-base font-extrabold tracking-tight transition-opacity hover:opacity-75"
+              >
+                <span>Tagihan Rutin</span>
+                <span
+                  className="transition-transform group-hover:translate-x-1"
+                  aria-hidden="true"
+                >
+                  →
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-1 flex-col justify-between rounded-[var(--radius-container)] border border-[var(--border)] bg-[var(--card)] p-5">
+            {totalBudgetLimit > 0 ? (
+              <>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
+                      Status Anggaran
+                    </span>
+                    {onOpenBudget && (
+                      <button
+                        type="button"
+                        onClick={onOpenBudget}
+                        className="text-xs font-bold text-[var(--primary)] underline-offset-4 hover:underline"
+                      >
+                        Detail
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="font-mono text-2xl font-extrabold tracking-tight text-[var(--foreground)]">
+                      {budgetUsedPercent}%
+                    </p>
+                    {budgetAlerts.length > 0 && (
+                      <Badge tone={budgetUsedPercent > 100 ? "danger" : "highlight"}>
+                        {budgetAlerts.length} pos rawan
                       </Badge>
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {metrics.unpaidRecurringSum === 0 && (
-                    <Badge tone="soft">Semua Tagihan Lunas</Badge>
-                  )}
-                  <Button
-                    variant="secondary"
-                    onClick={() => setIsRecurringModalOpen(true)}
-                    className="min-h-[44px] px-3 text-xs"
-                  >
-                    Kelola
-                  </Button>
+
+                <div className="mt-3 space-y-2">
+                  <ProgressBar
+                    value={Math.min(100, budgetUsedPercent)}
+                    tone={
+                      budgetUsedPercent > 100
+                        ? "danger"
+                        : budgetUsedPercent >= 80
+                          ? "highlight"
+                          : "primary"
+                    }
+                    label="Pemakaian anggaran siklus"
+                  />
+                  <p className="truncate text-xs font-medium text-[var(--muted-foreground)]">
+                    {budgetRemaining >= 0
+                      ? `Sisa pagu ${formatRupiah(budgetRemaining, isMasked)}`
+                      : `Melebihi pagu ${formatRupiah(Math.abs(budgetRemaining), isMasked)}`}
+                  </p>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {recurringBills.map((bill) => (
-                  <div
-                    key={bill.id}
-                    className="flex flex-col justify-between gap-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3.5"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-sm font-bold text-[var(--foreground)] truncate">
-                          {bill.merchant}
-                        </span>
-                        <Badge tone={bill.isPaidThisCycle ? "soft" : "neutral"}>
-                          {bill.isPaidThisCycle ? "Sudah Lunas" : `Tgl ${bill.dueDay}`}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-[var(--muted-foreground)]">
-                        {bill.category} · {bill.walletName}
-                      </p>
-                      <p className="tabular-nums text-sm font-bold text-[var(--foreground)]">
-                        {formatRupiah(bill.amount, isMasked)}
-                      </p>
-                    </div>
-
-                    <div className="border-t border-[var(--border)] pt-2.5 flex items-center justify-between">
-                      <span className="text-[11px] text-[var(--muted-foreground)]">
-                        {bill.isPaidThisCycle
-                          ? "Tercatat di pengeluaran"
-                          : bill.dueDateThisCycle
-                            ? `Jatuh tempo: ${formatShortDate(bill.dueDateThisCycle)}`
-                            : `Jatuh tempo tgl ${bill.dueDay}`}
-                      </span>
-                      {!bill.isPaidThisCycle && (
-                        <Button
-                          disabled={payRecurringMutation.isPending}
-                          onClick={() => payRecurringMutation.mutate(bill.id)}
-                          className="min-h-[44px] text-xs px-3.5"
-                        >
-                          Bayar Sekarang
-                        </Button>
-                      )}
-                    </div>
+              </>
+            ) : savingsConfigured && budgetBuckets ? (
+              <>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
+                      Target Tabungan
+                    </span>
+                    {onOpenBudget && (
+                      <button
+                        type="button"
+                        onClick={onOpenBudget}
+                        className="text-xs font-bold text-[var(--primary)] underline-offset-4 hover:underline"
+                      >
+                        Detail
+                      </button>
+                    )}
                   </div>
-                ))}
-              </div>
-            </Card>
-          )}
-        </div>
-
-        {/* Kolom Kanan: Pengawasan Risiko & Limit (Kartu Kredit & Peringatan Anggaran) */}
-        <div className="space-y-4">
-          {/* Budget Alerts: Peringatan Anggaran Kategori */}
-          {budgetAlerts.length > 0 && (
-            <Card className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <AlertIcon className="h-4 w-4 text-[var(--highlight)]" />
-                  <h2 className="text-base font-bold text-[var(--foreground)]">
-                    Perhatian Anggaran Kategori
-                  </h2>
+                  <p className="font-mono text-2xl font-extrabold tracking-tight text-[var(--foreground)]">
+                    {budgetBuckets.savings.percent}%
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={onOpenTransactions}
-                  className="inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-[var(--primary)] hover:underline"
-                >
-                  Lihat Semua
-                </button>
-              </div>
-              <div
-                className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${recurringBills.length > 0 ? "" : "xl:grid-cols-3"}`}
-              >
-                {budgetAlerts.map((b) => (
-                  <div
-                    key={b.category}
-                    className="space-y-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-3"
-                  >
-                    <div className="flex flex-col items-start gap-1">
-                      <span className="text-sm font-semibold text-[var(--foreground)]">
-                        {b.category}
-                      </span>
-                      <Badge tone={b.status === "over" ? "danger" : "highlight"}>
-                        {b.status === "over"
-                          ? `Lewat batas (${b.percentUsed}%)`
-                          : b.spentAmount >= b.limitAmount
-                            ? "Batas habis"
-                            : `Mendekati batas (${b.percentUsed}%)`}
-                      </Badge>
-                    </div>
-                    <ProgressBar
-                      value={b.percentUsed}
-                      tone={b.status === "over" ? "danger" : "highlight"}
-                      label={`Anggaran ${b.category}`}
-                    />
-                    <p className="tabular-nums text-xs text-[var(--muted-foreground)]">
-                      Terpakai {formatRupiah(b.spentAmount, isMasked)} dari{" "}
-                      {formatRupiah(b.limitAmount, isMasked)}
-                    </p>
+
+                <div className="mt-3 space-y-2">
+                  <ProgressBar
+                    value={Math.min(100, budgetBuckets.savings.percent)}
+                    tone="soft"
+                    label="Progres target tabungan"
+                  />
+                  <p className="truncate text-xs font-medium text-[var(--muted-foreground)]">
+                    {formatRupiah(budgetBuckets.savings.spent, isMasked)} dari{" "}
+                    {formatRupiah(budgetBuckets.savings.target, isMasked)}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <span className="block text-xs font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Status Anggaran
+                  </span>
+                  <p className="mt-1.5 text-lg font-extrabold tracking-tight text-[var(--foreground)]">
+                    Belum diatur
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--muted-foreground)]">
+                    Tetapkan batas belanja kebutuhan &amp; keinginan siklus ini.
+                  </p>
+                </div>
+
+                {onOpenBudget && (
+                  <div className="mt-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={onOpenBudget}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--primary)] transition-colors hover:border-[var(--color-accent)]"
+                    >
+                      <span>Atur Anggaran</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
                   </div>
-                ))}
-              </div>
-            </Card>
-          )}
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
-
-      {/* 7. Total Kekayaan Bersih (phone and tablet; desktop shows it in the top row) */}
-      <div className="xl:hidden">{netWorthCard}</div>
 
       <RecurringBillsModal
         open={isRecurringModalOpen}

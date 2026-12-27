@@ -72,7 +72,7 @@ export function CalendarActivityGrid({
             </span>
           </div>
           {selectedDay && activeDetail && (
-            <div className="flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs">
+            <div className="flex items-center gap-2 rounded-[9px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs">
               <span className="text-[var(--muted-foreground)]">
                 {formatShortDate(activeDetail.date)}:
               </span>
@@ -91,7 +91,7 @@ export function CalendarActivityGrid({
                 type="button"
                 aria-label="Tutup detail tanggal"
                 onClick={() => setSelectedDay(null)}
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-xs text-[var(--muted-foreground)] hover:bg-[var(--card)] hover:text-[var(--foreground)]"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-md text-xs text-[var(--muted-foreground)] hover:bg-[var(--card)] hover:text-[var(--foreground)]"
               >
                 ×
               </button>

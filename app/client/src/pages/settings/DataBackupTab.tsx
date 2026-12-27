@@ -176,207 +176,201 @@ export function DataBackupTab({
   });
 
   return (
-    <div className="space-y-6">
-      {/* Export Section */}
-      <Card variant="default" padding={5}>
-        <div className="space-y-5">
-        <div>
-          <h2 className="text-base font-bold text-[var(--foreground)]">Cadangan & Ekspor Data</h2>
-          <p className="text-xs text-[var(--muted-foreground)] mt-0.5 leading-relaxed">
-            Unduh salinan arsip data keuangan Anda dalam format CSV (spreadsheet) atau JSON (arsip
-            lengkap). Untuk mencadangkan data pribadi atau memindahkan data antar perangkat, pilih{" "}
-            <span className="font-semibold text-[var(--foreground)]">
-              Semua Periode (Pencadangan Total)
-            </span>{" "}
-            lalu klik <span className="font-semibold text-[var(--foreground)]">Unduh JSON</span>.
-          </p>
-        </div>
-
-        <div className="flex flex-col gap-4 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex-1 min-w-0 sm:max-w-[320px]">
-            <Selector
-              label="Pilih Rentang Waktu Ekspor"
-              value={exportPeriod}
-              onChange={(val) => {
-                if (val) setExportPeriod(val);
-              }}
-              width="100%"
-              options={[
-                { value: "all", label: "Semua Periode (Pencadangan Total)" },
-                ...data.availablePeriods.map((p) => ({
-                  value: p,
-                  label: `Siklus ${data.cycle === "cc" ? "CC" : "Gajian"} ${formatMonthTitle(p)}`,
-                })),
-              ]}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center">
-            <a
-              href={csvUrl}
-              download
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-md,8px)] border border-[var(--control-border)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors whitespace-nowrap"
-            >
-              <DownloadIcon className="w-4 h-4 shrink-0" />
-              <span>Unduh CSV</span>
-            </a>
-            <a
-              href={jsonUrl}
-              download
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-md,8px)] border border-[var(--control-border)] bg-[var(--card)] px-4 text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors whitespace-nowrap"
-            >
-              <DownloadIcon className="w-4 h-4 shrink-0" />
-              <span>Unduh JSON</span>
-            </a>
-          </div>
-        </div>
-        </div>
-      </Card>
-
-      {/* Import / Restore Section */}
-      <div className="rounded-[18px] border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6 shadow-xs space-y-5">
-        <div>
-          <h2 className="text-base font-bold text-[var(--foreground)]">
-            Impor & Pulihkan Snapshot (JSON)
-          </h2>
-          <p className="text-xs text-[var(--muted-foreground)] mt-0.5 leading-relaxed">
-            Pulihkan seluruh isi database dari file cadangan JSON v2 (Semua Periode). Proses ini
-            mengganti seluruh data dompet, kategori, transaksi, alokasi kartu kredit, utang/cicilan,
-            anggaran, target, aset, dan pengaturan siklus agar{" "}
-            <span className="font-semibold text-[var(--foreground)]">100% identik</span>{" "}
-            (PIN & log aktivitas lokal tetap aman).
-          </p>
-        </div>
-
-        <input
-          ref={fileInputRef}
-          id="backup-import-file"
-          type="file"
-          accept=".json,application/json"
-          onChange={handleFileChange}
-          className="sr-only"
-        />
-
-        {!backupPreview ? (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[16px] border border-dashed border-[var(--control-border)] bg-[var(--surface)] p-4 sm:p-5">
-            <div className="space-y-1 flex-1 min-w-[220px]">
-              <p className="text-sm font-semibold text-[var(--foreground)]">
-                Pilih file <span className="font-mono text-xs">financial-tracker-all.json</span>
-              </p>
-              <p className="text-xs text-[var(--muted-foreground)]">
-                File akan diperiksa dan ditampilkan ringkasannya terlebih dahulu sebelum menimpa database.
+    <div className="space-y-4">
+      {/* Row 1: Export & Import Side by Side */}
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+        {/* Export Section */}
+        <Card variant="default" padding={5} className="h-full">
+          <div className="flex h-full flex-col justify-between gap-4">
+            <div>
+              <h2 className="text-base font-bold text-[var(--foreground)]">
+                Cadangan &amp; Ekspor Data
+              </h2>
+              <p className="mt-0.5 text-xs leading-relaxed text-[var(--muted-foreground)]">
+                Unduh arsip CSV untuk spreadsheet atau JSON Semua Periode untuk cadangan penuh.
               </p>
             </div>
-            <Button
-              variant="secondary"
-              onClick={() => fileInputRef.current?.click()}
-              className="w-full sm:w-auto min-h-[44px] rounded-[14px] px-4 text-sm font-semibold shadow-xs"
-            >
-              <UploadIcon className="w-4 h-4 text-[var(--primary)]" />
-              <span>Pilih File JSON</span>
-            </Button>
-          </div>
-        ) : (
-          <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <CheckIcon className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                  <p className="text-sm font-bold text-[var(--foreground)] break-all">
-                    {backupPreview.fileName}
-                  </p>
-                </div>
-                <p className="text-xs text-[var(--muted-foreground)]">
-                  Ukuran {formatFileSize(backupPreview.fileSizeBytes)} · Diekspor pada{" "}
-                  {new Date(backupPreview.exportedAt).toLocaleString("id-ID", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={clearSelectedFile}
-                className="text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline underline-offset-2"
-              >
-                Ganti File
-              </button>
-            </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {[
-                { label: "Dompet", value: backupPreview.counts.wallets },
-                { label: "Transaksi", value: backupPreview.counts.transactions },
-                { label: "Kategori", value: backupPreview.counts.categories },
-                { label: "Utang/Cicilan", value: backupPreview.counts.accounts },
-                { label: "Jadwal Cicilan", value: backupPreview.counts.installments },
-                { label: "Anggaran", value: backupPreview.counts.budgets },
-                { label: "Target Tabungan", value: backupPreview.counts.goals },
-                { label: "Aset", value: backupPreview.counts.assets },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="rounded-[12px] border border-[var(--border)] bg-[var(--card)] px-3 py-2"
-                >
-                  <p className="text-[11px] font-semibold text-[var(--muted-foreground)]">
-                    {stat.label}
-                  </p>
-                  <p className="text-sm font-bold tabular-nums text-[var(--foreground)]">
-                    {stat.value.toLocaleString("id-ID")}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[var(--border)] pt-3">
-              <Button
-                variant="secondary"
-                onClick={clearSelectedFile}
-                className="min-h-[44px] rounded-[12px] px-4 text-xs font-bold"
-              >
-                Batal
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setImportConfirmInput("");
-                  setImportError("");
-                  setShowImportModal(true);
+            <div className="space-y-3 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+              <Selector
+                label="Pilih Rentang Waktu Ekspor"
+                value={exportPeriod}
+                onChange={(val) => {
+                  if (val) setExportPeriod(val);
                 }}
-                className="min-h-[44px] rounded-[12px] px-4 text-xs font-bold"
-              >
-                <UploadIcon className="w-3.5 h-3.5" />
-                <span>Pulihkan Data Dari File Ini</span>
-              </Button>
+                width="100%"
+                options={[
+                  { value: "all", label: "Semua Periode (Pencadangan Total)" },
+                  ...data.availablePeriods.map((p) => ({
+                    value: p,
+                    label: `Siklus ${data.cycle === "cc" ? "CC" : "Gajian"} ${formatMonthTitle(p)}`,
+                  })),
+                ]}
+              />
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <a
+                  href={csvUrl}
+                  download
+                  className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[8px] border border-[var(--control-border)] bg-[var(--card)] px-3.5 text-xs font-bold text-[var(--foreground)] transition-colors hover:bg-[var(--surface)] sm:text-sm"
+                >
+                  <DownloadIcon className="h-4 w-4 shrink-0" />
+                  <span>Unduh CSV</span>
+                </a>
+                <a
+                  href={jsonUrl}
+                  download
+                  className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[8px] border border-[var(--control-border)] bg-[var(--card)] px-3.5 text-xs font-bold text-[var(--foreground)] transition-colors hover:bg-[var(--surface)] sm:text-sm"
+                >
+                  <DownloadIcon className="h-4 w-4 shrink-0" />
+                  <span>Unduh JSON</span>
+                </a>
+              </div>
             </div>
           </div>
-        )}
+        </Card>
 
-        {fileParseError && (
-          <Banner status="error" title={fileParseError} collapsible={false} />
-        )}
+        {/* Import / Restore Section */}
+        <Card variant="default" padding={5} className="h-full">
+          <div className="flex h-full flex-col justify-between gap-4">
+            <div>
+              <h2 className="text-base font-bold text-[var(--foreground)]">
+                Impor &amp; Pulihkan Snapshot (JSON)
+              </h2>
+              <p className="mt-0.5 text-xs leading-relaxed text-[var(--muted-foreground)]">
+                Pulihkan seluruh isi database dari cadangan JSON v2 Semua Periode (PIN &amp; log
+                lokal tetap aman).
+              </p>
+            </div>
+
+            <input
+              ref={fileInputRef}
+              id="backup-import-file"
+              type="file"
+              accept=".json,application/json"
+              onChange={handleFileChange}
+              className="sr-only"
+            />
+
+            {!backupPreview ? (
+              <div className="flex flex-1 flex-col justify-between gap-4 rounded-[12px] border border-dashed border-[var(--control-border)] bg-[var(--surface)] p-4 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-sm font-semibold text-[var(--foreground)]">
+                    Pilih file <span className="font-mono text-xs">financial-tracker-all.json</span>
+                  </p>
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    Ringkasan isi file akan diperiksa terlebih dahulu sebelum menimpa database.
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full shrink-0 sm:w-auto"
+                >
+                  <UploadIcon className="h-4 w-4 text-[var(--primary)]" />
+                  <span>Pilih File JSON</span>
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-4 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <CheckIcon className="h-4 w-4 shrink-0 text-[var(--primary)]" />
+                      <p className="break-all text-sm font-bold text-[var(--foreground)]">
+                        {backupPreview.fileName}
+                      </p>
+                    </div>
+                    <p className="text-xs text-[var(--muted-foreground)]">
+                      {formatFileSize(backupPreview.fileSizeBytes)} · Diekspor{" "}
+                      {new Date(backupPreview.exportedAt).toLocaleString("id-ID", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearSelectedFile}
+                    className="text-xs font-semibold text-[var(--muted-foreground)] underline underline-offset-2 hover:text-[var(--foreground)]"
+                  >
+                    Ganti File
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {[
+                    { label: "Dompet", value: backupPreview.counts.wallets },
+                    { label: "Transaksi", value: backupPreview.counts.transactions },
+                    { label: "Kategori", value: backupPreview.counts.categories },
+                    { label: "Utang/Cicilan", value: backupPreview.counts.accounts },
+                    { label: "Jadwal", value: backupPreview.counts.installments },
+                    { label: "Anggaran", value: backupPreview.counts.budgets },
+                    { label: "Target", value: backupPreview.counts.goals },
+                    { label: "Aset", value: backupPreview.counts.assets },
+                  ].map((stat) => (
+                    <div
+                      key={stat.label}
+                      className="rounded-[8px] border border-[var(--border)] bg-[var(--card)] px-2.5 py-1.5"
+                    >
+                      <p className="text-[11px] font-semibold text-[var(--muted-foreground)]">
+                        {stat.label}
+                      </p>
+                      <p className="tabular-nums text-sm font-bold text-[var(--foreground)]">
+                        {stat.value.toLocaleString("id-ID")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
+                  <Button variant="secondary" size="sm" onClick={clearSelectedFile}>
+                    Batal
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      setImportConfirmInput("");
+                      setImportError("");
+                      setShowImportModal(true);
+                    }}
+                  >
+                    <UploadIcon className="h-3.5 w-3.5" />
+                    <span>Pulihkan Data</span>
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {fileParseError && (
+              <Banner status="error" title={fileParseError} collapsible={false} />
+            )}
+          </div>
+        </Card>
       </div>
 
-      {/* Danger Zone: Reset Database */}
-      <div className="rounded-[18px] border border-[var(--color-border-error)]/40 bg-[var(--card)] p-5 sm:p-6 shadow-xs space-y-4">
+      {/* Row 2: Danger Zone: Reset Database */}
+      <div className="space-y-4 rounded-[var(--radius-container)] border border-[var(--color-border-error)]/40 bg-[var(--card)] p-5">
         <div className="flex items-center gap-2 text-[var(--destructive)]">
-          <AlertIcon className="w-5 h-5" />
+          <AlertIcon className="h-5 w-5" />
           <h3 className="text-base font-bold">Zona Bahaya: Reset Database</h3>
         </div>
-        <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
-          Pilih tingkat reset data sesuai kebutuhan Anda. Tindakan ini tidak dapat dibatalkan.
+        <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+          Pilih tingkat reset sesuai kebutuhan. Tindakan ini bersifat permanen dan tidak bisa
+          dibatalkan.
         </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
+        <div className="grid grid-cols-1 gap-3.5 pt-1 md:grid-cols-2">
           {/* Opsi 1: Reset Transaksi Saja */}
-          <div className="flex flex-col justify-between rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3.5">
+          <div className="flex flex-col justify-between space-y-3.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-4">
             <div className="space-y-1">
               <h4 className="text-sm font-bold text-[var(--foreground)]">
                 Reset Mutasi Transaksi Saja
               </h4>
-              <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
-                Menghapus seluruh catatan pengeluaran, pemasukan, dan transfer. Konfigurasi dompet
-                bank, kartu kredit, dan kategori tetap dipertahankan.
+              <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+                Menghapus seluruh catatan pengeluaran, pemasukan, dan transfer. Konfigurasi dompet,
+                kartu kredit, dan kategori tetap dipertahankan.
               </p>
             </div>
             <Button
@@ -387,23 +381,22 @@ export function DataBackupTab({
                 setResetError("");
                 setShowResetModal(true);
               }}
-              className="gap-2 min-h-[44px] rounded-[12px] text-xs font-bold text-[var(--destructive)] hover:border-[var(--destructive)]"
+              className="gap-2 text-xs font-bold text-[var(--destructive)] hover:border-[var(--destructive)]"
             >
-              <TrashIcon className="w-3.5 h-3.5" />
+              <TrashIcon className="h-3.5 w-3.5" />
               <span>Reset Transaksi Saja</span>
             </Button>
           </div>
 
           {/* Opsi 2: Reset Total / Mulai dari Nol */}
-          <div className="flex flex-col justify-between rounded-[14px] border border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/30 p-4 space-y-3.5">
+          <div className="flex flex-col justify-between space-y-3.5 rounded-[12px] border border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/30 p-4">
             <div className="space-y-1">
               <h4 className="text-sm font-bold text-[var(--destructive)]">
                 Reset Total (Mulai Dari Nol)
               </h4>
-              <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
-                Menghapus SELURUH data: transaksi, rekening bank, kartu kredit, utang/cicilan,
-                celengan, dan aset. Aplikasi kembali kosong murni dan langsung membuka Onboarding
-                untuk setup akun dari awal.
+              <p className="text-xs leading-relaxed text-[var(--muted-foreground)]">
+                Menghapus seluruh transaksi, dompet, kartu kredit, utang/cicilan, target, dan aset.
+                Aplikasi kembali bersih dan membuka Onboarding dari awal.
               </p>
             </div>
             <Button
@@ -414,9 +407,9 @@ export function DataBackupTab({
                 setResetError("");
                 setShowResetModal(true);
               }}
-              className="gap-2 min-h-[44px] rounded-[12px] text-xs font-bold"
+              className="gap-2 text-xs font-bold"
             >
-              <TrashIcon className="w-3.5 h-3.5" />
+              <TrashIcon className="h-3.5 w-3.5" />
               <span>Reset Total Dari Nol</span>
             </Button>
           </div>
@@ -437,7 +430,6 @@ export function DataBackupTab({
               variant="secondary"
               disabled={importMutation.isPending}
               onClick={() => setShowImportModal(false)}
-              className="min-h-[44px] rounded-[14px] px-5 font-bold"
             >
               Batal
             </Button>
@@ -445,7 +437,6 @@ export function DataBackupTab({
               variant="primary"
               disabled={importConfirmInput !== "IMPORT_CONFIRMED" || importMutation.isPending}
               onClick={() => importMutation.mutate()}
-              className="min-h-[44px] rounded-[14px] px-5 font-bold"
             >
               {importMutation.isPending ? "Memulihkan..." : "Pulihkan Sekarang"}
             </Button>
@@ -453,7 +444,7 @@ export function DataBackupTab({
         }
       >
         <div className="space-y-4">
-          <div className="rounded-[14px] border border-[var(--color-border-warning)]/40 bg-[var(--color-warning-muted)]/50 p-4 text-xs text-[var(--color-on-warning-muted)] leading-relaxed">
+          <div className="rounded-[10px] border border-[var(--color-border-warning)]/40 bg-[var(--color-warning-muted)]/50 p-4 text-xs text-[var(--color-on-warning-muted)] leading-relaxed">
             Pastikan Anda sudah memilih file cadangan yang benar ({backupPreview?.fileName}). Ketik{" "}
             <strong className="font-mono font-bold">IMPORT_CONFIRMED</strong> di bawah ini untuk
             melanjutkan pemulihan data:
@@ -493,7 +484,6 @@ export function DataBackupTab({
             <Button
               variant="secondary"
               onClick={() => setShowResetModal(false)}
-              className="min-h-[44px] rounded-[14px] px-5 font-bold"
             >
               Batal
             </Button>
@@ -504,7 +494,6 @@ export function DataBackupTab({
                 resetMutation.isPending
               }
               onClick={() => resetMutation.mutate()}
-              className="min-h-[44px] rounded-[14px] px-5 font-bold"
             >
               {resetMutation.isPending
                 ? "Mereset..."
@@ -516,7 +505,7 @@ export function DataBackupTab({
         }
       >
         <div className="space-y-4">
-          <div className="rounded-[14px] border border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/40 p-4 text-xs text-[var(--destructive)] leading-relaxed">
+          <div className="rounded-[10px] border border-[var(--color-border-error)]/40 bg-[var(--color-error-muted)]/40 p-4 text-xs text-[var(--destructive)] leading-relaxed">
             {resetMode === "all" ? (
               <>
                 Ketik teks konfirmasi <strong className="font-mono font-bold">RESET_ALL_CONFIRMED</strong>{" "}

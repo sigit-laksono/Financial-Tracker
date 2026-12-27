@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Banner } from "@astryxdesign/core/Banner";
-import { Button as AstryxButton } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
 import { Theme } from "@astryxdesign/core/theme";
@@ -113,6 +112,7 @@ export function App() {
   const [reconcileWallet, setReconcileWallet] = useState<WalletDto | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sideNavCollapsed, setSideNavCollapsed] = useState(false);
   const [toast, setToast] = useState("");
   const toastTimerRef = useRef<number | null>(null);
   const syncedCyclesRef = useRef<Set<string>>(new Set());
@@ -390,6 +390,8 @@ export function App() {
     return renderWithTheme(
       <LockScreen
         mode={pinConfigured ? "unlock" : "setup"}
+        isDarkActive={isDarkActive}
+        onToggleTheme={() => setTheme(nextCycleTheme())}
         onUnlocked={async () => {
           syncedCyclesRef.current.clear();
           await queryClient.invalidateQueries();
@@ -646,59 +648,57 @@ export function App() {
     { id: "debts", label: "Kartu & Utang", icon: <CardDebtIcon className="w-4 h-4" /> },
   ];
 
+  const brandMark = (
+    <svg
+      viewBox="0 0 28 28"
+      fill="none"
+      aria-hidden="true"
+      className="h-7 w-7 shrink-0 text-[var(--color-accent)]"
+    >
+      <rect
+        x="11"
+        y="3"
+        width="12"
+        height="5.5"
+        rx="2.75"
+        transform="rotate(-40 11 3)"
+        fill="currentColor"
+      />
+      <rect
+        x="3.5"
+        y="17.5"
+        width="10.5"
+        height="5.5"
+        rx="2.75"
+        transform="rotate(-40 3.5 17.5)"
+        fill="currentColor"
+      />
+      <rect
+        x="12"
+        y="17.5"
+        width="12.5"
+        height="5.5"
+        rx="2.75"
+        transform="rotate(-40 12 17.5)"
+        fill="currentColor"
+      />
+    </svg>
+  );
+
   const sideNav = (
     <SideNav
       aria-label="Navigasi utama"
-      collapsible
+      collapsible={{
+        isCollapsed: sideNavCollapsed,
+        onCollapsedChange: setSideNavCollapsed,
+        hasButton: false,
+      }}
       header={
         <SideNavHeading
-          heading="Financial Tracker"
-          subheading="Pencatat Keuangan"
+          icon={brandMark}
+          heading="UANG"
+          subheading="Financial Tracker"
         />
-      }
-      topContent={
-        <AstryxButton
-          label="Catat Transaksi"
-          variant="primary"
-          size="md"
-          width="100%"
-          icon={<PlusIcon className="w-4 h-4" />}
-          endContent={
-            <kbd className="rounded border border-current/25 px-1.5 py-0.5 font-mono text-[10px] leading-none opacity-80">
-              N
-            </kbd>
-          }
-          onClick={() => openQuickAdd("expense")}
-        />
-      }
-      footer={
-        <SideNavSection title="Pengaturan" isHeaderHidden>
-          <SideNavItem
-            label="Pengaturan"
-            icon={<SettingsIcon className="w-4 h-4" />}
-            isSelected={tab === "settings"}
-            onClick={() => setTab("settings")}
-            endContent={!pinConfigured ? <Badge tone="highlight">PIN</Badge> : undefined}
-          />
-          <SideNavItem
-            label={isMasked ? "Buka Nominal" : "Sembunyikan Nominal"}
-            icon={isMasked ? <EyeOffIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
-            onClick={togglePrivacy}
-          />
-          <SideNavItem
-            label={themeLabel}
-            icon={isDarkActive ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
-            onClick={() => setTheme(nextCycleTheme())}
-          />
-          {pinConfigured && (
-            <SideNavItem
-              label="Kunci Sesi"
-              icon={<LockIcon className="w-4 h-4" />}
-              isDisabled={lockPending}
-              onClick={lockSession}
-            />
-          )}
-        </SideNavSection>
       }
     >
       <SideNavSection title="Utama">
@@ -736,23 +736,36 @@ export function App() {
           />
         ))}
       </SideNavSection>
+
+      <SideNavSection title="Sistem">
+        <SideNavItem
+          label="Pengaturan"
+          icon={<SettingsIcon className="w-4 h-4" />}
+          isSelected={tab === "settings"}
+          onClick={() => setTab("settings")}
+          endContent={!pinConfigured ? <Badge tone="highlight">PIN</Badge> : undefined}
+        />
+      </SideNavSection>
     </SideNav>
   );
 
   return renderWithTheme(
     <>
       <AppShell
-        variant="elevated"
+        variant="wash"
         height="fill"
         contentPadding={0}
         sideNav={sideNav}
         mobileNav={false}
       >
         {/* Compact Mobile Top Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-background-card)] px-4 py-2.5 md:hidden">
-          <span className="text-base font-bold tracking-tight text-[var(--color-text-primary)]">
-            Financial Tracker
-          </span>
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--bento-canvas,var(--color-background-card))] px-4 py-2.5 md:hidden">
+          <div className="flex items-center gap-2">
+            {brandMark}
+            <span className="text-base font-extrabold tracking-tight text-[var(--color-text-primary)]">
+              UANG
+            </span>
+          </div>
           <div className="flex items-center gap-1">
             <IconButton
               label={isMasked ? "Tampilkan nominal" : "Sembunyikan nominal"}
@@ -781,34 +794,130 @@ export function App() {
           </div>
         </header>
 
-        <div className="mx-auto w-full max-w-[1080px] px-4 pt-4 safe-bottom-pad sm:px-6 sm:pt-6">
-          {!pinConfigured && !pinBannerDismissed && tab === "overview" && (
-            <div className="mb-4">
-              <Banner
-                status="warning"
-                title="PIN keamanan belum aktif"
-                description="Aktifkan PIN jika aplikasi diakses dari jaringan publik."
-                collapsible={false}
-                isDismissable
-                dismissLabel="Tutup pengingat PIN"
-                onDismiss={() => {
-                  setPinBannerDismissed(true);
-                  try {
-                    localStorage.setItem("ft-pin-banner-dismissed", "true");
-                  } catch {
-                    // Ignore storage errors
-                  }
-                }}
-                endContent={
-                  <Button variant="secondary" size="sm" onClick={() => setTab("settings")}>
-                    Atur PIN
-                  </Button>
-                }
-              />
-            </div>
-          )}
+        {/* Josjis-style Floating Rounded Canvas inside Obsidian/Alabaster Shell */}
+        <div className="min-h-full bg-[var(--color-background-body)] md:p-3">
+          <div className="min-h-[calc(100dvh-24px)] bg-[var(--bento-canvas,var(--color-background-card))] md:rounded-[var(--radius-page)] md:border md:border-[var(--color-border)]">
+            <div className="mx-auto w-full max-w-[1440px] px-4 pt-4 safe-bottom-pad sm:px-8 sm:pt-6">
+              {/* Desktop Top Utility Bar (Josjis-style collapse toggle left + pills right) */}
+              <div className="mb-5 hidden items-center justify-between gap-3 md:flex">
+                <button
+                  type="button"
+                  onClick={() => setSideNavCollapsed((v) => !v)}
+                  aria-label={sideNavCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
+                  title={sideNavCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-[9px] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-background-surface)] hover:text-[var(--color-text-primary)]"
+                >
+                  <svg
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    className="h-4.5 w-4.5"
+                    aria-hidden="true"
+                  >
+                    <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" />
+                    <line x1="7.5" y1="3.5" x2="7.5" y2="16.5" />
+                  </svg>
+                </button>
 
-          <ErrorBoundary key={tab}>{renderTabContent()}</ErrorBoundary>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openQuickAdd("expense")}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-[var(--color-accent)] px-3.5 text-xs font-bold text-[var(--color-on-accent)] transition-opacity hover:opacity-90"
+                  >
+                    <PlusIcon className="h-3.5 w-3.5" />
+                    <span>Catat Transaksi</span>
+                    <kbd className="ml-0.5 rounded border border-current/25 px-1 py-0.5 font-mono text-[10px] leading-none opacity-80">
+                      N
+                    </kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={togglePrivacy}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-[var(--color-border)] bg-[var(--color-background-card)] px-3.5 text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-border-emphasized)] hover:text-[var(--color-text-primary)]"
+                  >
+                    {isMasked ? (
+                      <EyeOffIcon className="h-3.5 w-3.5" />
+                    ) : (
+                      <EyeIcon className="h-3.5 w-3.5" />
+                    )}
+                    <span>{isMasked ? "Nominal Disembunyikan" : "Privasi"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTheme(nextCycleTheme())}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-[var(--color-border)] bg-[var(--color-background-card)] px-3.5 text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-border-emphasized)] hover:text-[var(--color-text-primary)]"
+                  >
+                    {isDarkActive ? (
+                      <SunIcon className="h-3.5 w-3.5" />
+                    ) : (
+                      <MoonIcon className="h-3.5 w-3.5" />
+                    )}
+                    <span>{isDarkActive ? "Gelap" : "Terang"}</span>
+                  </button>
+
+                  {pinConfigured ? (
+                    <button
+                      type="button"
+                      disabled={lockPending}
+                      onClick={lockSession}
+                      title="Kunci sesi sekarang"
+                      className="inline-flex h-9 items-center gap-2 rounded-[9px] border border-[var(--color-border)] bg-[var(--color-background-card)] px-3.5 text-xs font-semibold text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-emphasized)] disabled:opacity-50"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 rounded-full bg-[var(--color-accent)]"
+                      />
+                      <span>Kunci Sesi</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setTab("settings")}
+                      className="inline-flex h-9 items-center gap-2 rounded-[9px] border border-[var(--color-border)] bg-[var(--color-background-card)] px-3.5 text-xs font-semibold text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-emphasized)]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 rounded-full bg-[var(--color-warning)]"
+                      />
+                      <span>PIN Nonaktif</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {!pinConfigured && !pinBannerDismissed && tab === "overview" && (
+                <div className="mb-4">
+                  <Banner
+                    status="warning"
+                    title="PIN keamanan belum aktif"
+                    description="Aktifkan PIN jika aplikasi diakses dari jaringan publik."
+                    collapsible={false}
+                    isDismissable
+                    dismissLabel="Tutup pengingat PIN"
+                    onDismiss={() => {
+                      setPinBannerDismissed(true);
+                      try {
+                        localStorage.setItem("ft-pin-banner-dismissed", "true");
+                      } catch {
+                        // Ignore storage errors
+                      }
+                    }}
+                    endContent={
+                      <Button variant="secondary" size="sm" onClick={() => setTab("settings")}>
+                        Atur PIN
+                      </Button>
+                    }
+                  />
+                </div>
+              )}
+
+              <ErrorBoundary key={tab}>{renderTabContent()}</ErrorBoundary>
+            </div>
+          </div>
         </div>
       </AppShell>
 

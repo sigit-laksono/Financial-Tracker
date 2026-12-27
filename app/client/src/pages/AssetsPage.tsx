@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -7,8 +7,7 @@ import { RupiahInput } from "../components/AstryxInputs";
 import { api, ApiError, type AssetCategory, type AssetDto, type AssetType } from "../lib/api";
 import { MAX_IDR_AMOUNT, formatRupiah, parsePositiveInt } from "../lib/format";
 import { usePrivacyMode } from "../lib/usePrivacyMode";
-import { BankBadge } from "../components/BankBadge";
-import { AssetIcon, EditIcon, PlusIcon, TrashIcon } from "../components/Icons";
+import { EditIcon, PlusIcon, TrashIcon } from "../components/Icons";
 import { Badge, Button, Card, ModalSheet, StateView } from "../components/UI";
 
 const ASSET_TYPE_META: Record<AssetType, { label: string; code: string }> = {
@@ -144,23 +143,44 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
     totalLiquidAssets,
     totalInvestmentAssets,
     totalFixedAssets,
+    totalAssets,
     totalLiabilities,
     debtToAssetRatio,
     financialStage,
     breakdown,
   } = data;
 
+  // Proportional Aset vs Utang split (always 0–100%, never breaks on extreme ratios)
+  const balanceTotal = totalAssets + totalLiabilities;
+  const assetSharePercent =
+    balanceTotal > 0 ? Math.max(0, Math.min(100, Math.round((totalAssets / balanceTotal) * 100))) : 0;
   const isRatioInfinite = debtToAssetRatio == null;
-  const maxRatioScale =
-    debtToAssetRatio != null && debtToAssetRatio > 100
-      ? Math.ceil((debtToAssetRatio + 1) / 50) * 50
-      : 100;
-  const ratioBarWidth = isRatioInfinite
-    ? 100
-    : Math.max(0, Math.min(100, (debtToAssetRatio / maxRatioScale) * 100));
-  const marker35Left = maxRatioScale > 100 ? `${(35 / maxRatioScale) * 100}%` : "35%";
-  const marker50Left = maxRatioScale > 100 ? `${(50 / maxRatioScale) * 100}%` : "50%";
-  const marker100Left = `${(100 / maxRatioScale) * 100}%`;
+  const ratioTextClass = isMasked
+    ? "text-[var(--bento-sky-muted)]"
+    : isRatioInfinite || debtToAssetRatio > 50
+      ? "text-[#b3261e]"
+      : debtToAssetRatio > 35
+        ? "text-[#8a5a00]"
+        : "text-[#1f6b24]";
+
+  // Investment unrealized P/L summary (only assets that have an acquisition cost)
+  const gainLossAssets = breakdown.investments.filter((a) => a.unrealizedGainLoss != null);
+  const totalGainLoss = gainLossAssets.reduce((sum, a) => sum + (a.unrealizedGainLoss ?? 0), 0);
+  const totalCostBasis = gainLossAssets.reduce((sum, a) => sum + (a.acquisitionCost ?? 0), 0);
+  const gainLossPercent =
+    totalCostBasis > 0 ? Math.round((totalGainLoss / totalCostBasis) * 1000) / 10 : 0;
+  const hasGainLoss = gainLossAssets.length > 0;
+  const isTotalProfit = totalGainLoss >= 0;
+
+  const kpiSizeClass = (text: string) => {
+    if (text.length >= 14) return "text-[1.35rem] sm:text-[1.5rem] 2xl:text-[1.7rem]";
+    if (text.length >= 11) return "text-[1.5rem] sm:text-[1.65rem] 2xl:text-[1.85rem]";
+    return "text-[1.7rem] sm:text-[1.9rem] 2xl:text-[2.1rem]";
+  };
+
+  const netWorthText = `${!isMasked && totalNetWorth < 0 ? "−" : ""}${formatRupiah(Math.abs(totalNetWorth), isMasked)}`;
+  const investmentText = formatRupiah(totalInvestmentAssets, isMasked);
+  const fixedText = formatRupiah(totalFixedAssets, isMasked);
 
   const openCreateModal = (category: AssetCategory) => {
     setEditingAsset(null);
@@ -262,39 +282,40 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
     });
   };
 
-  const renderAssetTable = (
+  const renderAssetSection = (
     title: string,
     categoryKey: AssetCategory,
     items: AssetDto[],
     totalAmount: number,
   ) => {
     return (
-      <Card className="space-y-4">
+      <Card className="h-full space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
           <div>
             <h2 className="text-base font-extrabold text-[var(--foreground)]">{title}</h2>
             <p className="text-xs text-[var(--muted-foreground)]">
-              Total Valuasi:{" "}
-              <strong className="text-[var(--foreground)] font-mono">
+              Total{" "}
+              <strong className="font-mono text-[var(--foreground)]">
                 {formatRupiah(totalAmount, isMasked)}
               </strong>{" "}
-              ({items.length} aset)
+              · {items.length} aset
             </p>
           </div>
           {items.length > 0 && (
             <Button
               variant="secondary"
+              size="sm"
               onClick={() => openCreateModal(categoryKey)}
-              className="min-h-[44px] px-3.5 text-xs font-bold gap-1.5"
+              className="gap-1.5"
             >
-              <PlusIcon className="w-3.5 h-3.5" />
-              <span>Tambah Aset</span>
+              <PlusIcon className="h-3.5 w-3.5" />
+              <span>Tambah</span>
             </Button>
           )}
         </div>
 
         {items.length === 0 ? (
-          <div className="rounded-[14px] border border-dashed border-[var(--border)] p-6 text-center space-y-3">
+          <div className="space-y-3 rounded-[12px] border border-dashed border-[var(--border)] p-6 text-center">
             <p className="text-xs text-[var(--muted-foreground)]">
               {categoryKey === "investment"
                 ? "Belum ada aset investasi tercatat."
@@ -303,9 +324,9 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
             <Button
               variant="secondary"
               onClick={() => openCreateModal(categoryKey)}
-              className="min-h-[44px] px-4 text-xs font-semibold gap-1.5"
+              className="gap-1.5"
             >
-              <PlusIcon className="w-3.5 h-3.5" />
+              <PlusIcon className="h-3.5 w-3.5" />
               <span>{categoryKey === "investment" ? "Catat Investasi" : "Catat Aset Fisik"}</span>
             </Button>
           </div>
@@ -313,108 +334,96 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
           <div className="divide-y divide-[var(--border)]">
             {items.map((asset) => {
               const meta = ASSET_TYPE_META[asset.type] ?? { label: "Aset", code: "ASET" };
-              const hasGainLoss = asset.unrealizedGainLoss != null;
+              const assetHasGainLoss = asset.unrealizedGainLoss != null;
               const isProfit = (asset.unrealizedGainLoss ?? 0) >= 0;
 
               return (
-                <div
-                  key={asset.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5"
-                >
-                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                    <span
-                      className="shrink-0 flex h-10 w-12 items-center justify-center rounded-[10px] bg-[var(--surface)] border border-[var(--border)] text-[10px] font-mono font-extrabold tracking-wider text-[var(--primary)]"
-                      aria-hidden="true"
-                    >
-                      {meta.code}
-                    </span>
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <strong className="text-sm font-bold text-[var(--foreground)] truncate">
-                          {asset.name}
-                        </strong>
-                        <Badge tone="neutral" className="text-[10px] px-1.5 py-0 font-semibold">
-                          {meta.label}
-                        </Badge>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
-                        {asset.acquisitionCost != null && asset.acquisitionCost > 0 && (
-                          <span>Modal: {formatRupiah(asset.acquisitionCost, isMasked)}</span>
-                        )}
-                        {hasGainLoss && (
-                          <span
-                            className={`font-semibold font-mono text-[11px] ${
-                              isMasked
-                                ? "text-[var(--muted-foreground)]"
-                                : isProfit
-                                  ? "text-[var(--color-text-success)]"
-                                  : "text-[var(--destructive)]"
-                            }`}
-                          >
-                            {isMasked ? (
-                              formatRupiah(asset.unrealizedGainLoss!, true)
-                            ) : (
-                              <>
-                                {isProfit ? "+" : ""}
-                                {formatRupiah(asset.unrealizedGainLoss!)} ({isProfit ? "+" : ""}
-                                {asset.unrealizedGainLossPercent}%)
-                              </>
-                            )}
-                          </span>
-                        )}
-                        {asset.notes && (
-                          <span className="truncate max-w-[200px] text-[11px] text-[var(--muted-foreground)] opacity-75">
-                            · {asset.notes}
-                          </span>
-                        )}
+                <div key={asset.id} className="space-y-2.5 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span
+                        className="flex h-10 w-12 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface)] font-mono text-[10px] font-extrabold tracking-wider text-[var(--primary)]"
+                        aria-hidden="true"
+                      >
+                        {meta.code}
+                      </span>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="truncate text-sm font-bold text-[var(--foreground)]">
+                            {asset.name}
+                          </strong>
+                          <Badge tone="neutral">{meta.label}</Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--muted-foreground)]">
+                          {asset.acquisitionCost != null && asset.acquisitionCost > 0 && (
+                            <span>Modal {formatRupiah(asset.acquisitionCost, isMasked)}</span>
+                          )}
+                          {assetHasGainLoss && (
+                            <span
+                              className={`font-mono text-[11px] font-semibold ${
+                                isMasked
+                                  ? "text-[var(--muted-foreground)]"
+                                  : isProfit
+                                    ? "text-[var(--color-text-success)]"
+                                    : "text-[var(--destructive)]"
+                              }`}
+                            >
+                              {isMasked ? (
+                                formatRupiah(asset.unrealizedGainLoss!, true)
+                              ) : (
+                                <>
+                                  {isProfit ? "+" : ""}
+                                  {formatRupiah(asset.unrealizedGainLoss!)} ({isProfit ? "+" : ""}
+                                  {asset.unrealizedGainLossPercent}%)
+                                </>
+                              )}
+                            </span>
+                          )}
+                          {asset.notes && (
+                            <span className="max-w-[200px] truncate text-[11px] opacity-75">
+                              · {asset.notes}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Valuation & Action Buttons */}
-                  <div className="flex items-center gap-2.5 self-end sm:self-center">
-                    <button
-                      type="button"
-                      onClick={() => openQuickValuationModal(asset)}
-                      title="Klik untuk perbarui taksiran nilai (Re-quote)"
-                      className="group flex flex-col items-end rounded-[8px] px-2.5 py-1 hover:bg-[var(--surface)] transition-colors text-right"
-                    >
-                      <span className="text-[10px] uppercase font-bold text-[var(--muted-foreground)] group-hover:text-[var(--primary)]">
+                    <div className="shrink-0 text-right">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
                         Nilai Taksiran
                       </span>
                       <span className="font-mono text-sm font-extrabold text-[var(--foreground)]">
                         {formatRupiah(asset.valuationAmount, isMasked)}
                       </span>
-                    </button>
+                    </div>
+                  </div>
 
+                  <div className="flex items-center justify-end gap-1.5">
                     <Button
                       variant="secondary"
+                      size="sm"
                       onClick={() => openQuickValuationModal(asset)}
-                      className="min-h-[44px] h-11 px-3 text-xs font-semibold"
                       title="Perbarui taksiran harga pasar"
                     >
                       Update Nilai
                     </Button>
-
                     <button
                       type="button"
                       onClick={() => openEditModal(asset)}
                       aria-label={`Edit ${asset.name}`}
                       title="Edit data aset"
-                      className="inline-flex min-h-[44px] h-11 w-11 items-center justify-center rounded-[10px] text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--foreground)] transition-colors"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--foreground)]"
                     >
-                      <EditIcon className="w-4 h-4" />
+                      <EditIcon className="h-4 w-4" />
                     </button>
-
                     <button
                       type="button"
                       onClick={() => setDeletingAsset(asset)}
                       aria-label={`Hapus ${asset.name}`}
                       title="Hapus aset ini"
-                      className="inline-flex min-h-[44px] h-11 w-11 items-center justify-center rounded-[10px] text-[var(--muted-foreground)] hover:bg-[var(--color-error-muted)]/40 hover:text-[var(--destructive)] transition-colors"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-[9px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--destructive)]/10 hover:text-[var(--destructive)]"
                     >
-                      <TrashIcon className="w-4 h-4" />
+                      <TrashIcon className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -428,306 +437,220 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
 
   return (
     <div className="space-y-6">
-      {/* Page Heading */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-extrabold text-[var(--foreground)]">
-          Aset & Kekayaan Bersih
+      {/* Editorial Page Heading */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <h1 className="text-3xl font-extrabold leading-[1.08] tracking-tight text-[var(--foreground)] sm:text-[2.2rem]">
+          Aset &amp; <span className="text-[var(--color-accent)]">kekayaan bersih.</span>
         </h1>
 
         <Button
           onClick={() => openCreateModal("investment")}
-          className="w-full sm:w-auto justify-center gap-2"
+          className="w-full justify-center gap-2 sm:w-auto"
         >
-          <PlusIcon className="w-4 h-4" />
+          <PlusIcon className="h-4 w-4" />
           <span>Tambah Aset</span>
         </Button>
       </div>
 
-      {/* Net Worth Hero Card */}
-      <div className="relative overflow-hidden rounded-[24px] border border-[var(--hero-border)] bg-[var(--hero-bg)] text-[var(--hero-card-foreground)] p-6 sm:p-8 shadow-sm transition-all">
-        <div className="relative z-10 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--hero-border)] bg-[var(--hero-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--hero-card-foreground)]">
-              <AssetIcon className="w-3.5 h-3.5 text-[var(--primary)]" />
-              <span>Kekayaan Bersih (Net Worth)</span>
-            </div>
-            <Badge tone={financialStage.badgeTone} className="text-[11px] font-bold px-2 py-0.5">
+      {/* Row 1: 4 Bento Balance-Sheet Cards (no repeated figures below) */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Sky: Kekayaan Bersih + proportional Aset vs Utang */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-sky-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[192px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-sky-bg)] p-5 text-[var(--bento-sky-fg)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              Kekayaan Bersih
+            </span>
+            <span
+              className="inline-flex max-w-[60%] items-center truncate rounded-lg px-2 py-0.5 text-[11px] font-bold"
+              style={{ backgroundColor: "rgba(11, 33, 53, 0.12)" }}
+              title={financialStage.description}
+            >
               {financialStage.title}
-            </Badge>
+            </span>
           </div>
-          <div className="flex items-baseline gap-2">
-            <p className="font-mono text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-[var(--hero-card-foreground)] tabular-nums">
-              {formatRupiah(totalNetWorth, isMasked)}
+
+          <div className="my-2 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-sky-fg)] ${kpiSizeClass(netWorthText)}`}
+            >
+              {netWorthText}
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <div
+              role="img"
+              aria-label={`Aset ${assetSharePercent}% berbanding utang ${100 - assetSharePercent}%`}
+              className="flex h-2.5 w-full overflow-hidden rounded-full bg-black/10"
+            >
+              {balanceTotal > 0 && (
+                <>
+                  <div
+                    className="h-full bg-[var(--color-accent)] transition-all duration-500"
+                    style={{ width: `${assetSharePercent}%` }}
+                  />
+                  <div className="h-full flex-1 bg-[#e5484d]" />
+                </>
+              )}
+            </div>
+            <p className="truncate text-xs font-semibold" style={{ color: "var(--bento-sky-muted)" }}>
+              Aset {formatRupiah(totalAssets, isMasked)} · Utang{" "}
+              {formatRupiah(totalLiabilities, isMasked)}
+            </p>
+            <p className={`truncate text-[11px] font-bold ${ratioTextClass}`}>
+              {isMasked
+                ? "Rasio utang tersembunyi"
+                : isRatioInfinite
+                  ? "Rasio utang > 100% (aset ≤ Rp0)"
+                  : `Rasio utang ${debtToAssetRatio}% · ideal ≤ 35%`}
             </p>
           </div>
         </div>
 
-        {/* Debt-to-Asset Ratio Bar with Ideal & Warning Threshold Markers */}
-        <div className="mt-6 border-t border-[var(--hero-border)] pt-4 space-y-2.5">
-          <div className="flex flex-wrap justify-between gap-2 text-xs font-bold text-[var(--hero-card-muted)]">
-            <span
-              className={
-                isMasked
-                  ? "text-[var(--hero-card-foreground)]"
-                  : "text-[var(--color-text-success)]"
-              }
-            >
-              Total Aset: {formatRupiah(data.totalAssets, isMasked)}
+        {/* Green: Portofolio Investasi + unrealized P/L */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-green-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[192px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-green-bg)] p-5 text-[var(--bento-green-fg)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              Portofolio Investasi
             </span>
             <span
-              className={
-                isMasked
-                  ? "text-[var(--hero-card-foreground)]"
-                  : isRatioInfinite || debtToAssetRatio > 50
-                    ? "text-[var(--destructive)]"
-                    : debtToAssetRatio > 35
-                      ? "text-[var(--highlight-text)]"
-                      : "text-[var(--color-text-success)]"
-              }
+              className="inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-bold"
+              style={{ backgroundColor: "var(--bento-green-chip)" }}
             >
-              {isRatioInfinite
-                ? "Rasio Utang: > 100% (Aset ≤ Rp0)"
-                : `Rasio Utang: ${debtToAssetRatio}%`}{" "}
-              · Liabilitas: {formatRupiah(totalLiabilities, isMasked)}
+              {breakdown.investments.length} aset
             </span>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="relative h-3 w-full rounded-full bg-[var(--surface)] border border-[var(--border)]">
-              <div className="h-full w-full overflow-hidden rounded-full">
-                <div
-                  className={`h-full transition-all duration-300 ${
-                    isRatioInfinite || debtToAssetRatio > 50
-                      ? "bg-[var(--destructive)]"
-                      : debtToAssetRatio > 35
-                        ? "bg-[var(--highlight)]"
-                        : "bg-[var(--chart-income)]"
-                  }`}
-                  style={{ width: `${ratioBarWidth}%` }}
-                  title={
-                    isRatioInfinite
-                      ? "Rasio Debt-to-Asset: > 100% (Aset <= Rp0)"
-                      : `Rasio Debt-to-Asset: ${debtToAssetRatio}%`
-                  }
-                />
-              </div>
-              {/* Vertical threshold markers: 35% ideal & 50% waspada, plus 100% when scaled above 100% */}
-              <span
-                aria-hidden="true"
-                title="Batas ideal <= 35%"
-                style={{ left: marker35Left }}
-                className="absolute -top-1 -bottom-1 w-0.5 bg-[var(--color-success)]"
-              />
-              <span
-                aria-hidden="true"
-                title="Batas waspada 50%"
-                style={{ left: marker50Left }}
-                className="absolute -top-1 -bottom-1 w-0.5 bg-[var(--color-warning)]"
-              />
-              {maxRatioScale > 100 && (
+          <div className="my-2 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-green-fg)] ${kpiSizeClass(investmentText)}`}
+            >
+              {investmentText}
+            </p>
+          </div>
+
+          <p className="truncate text-xs font-semibold" style={{ color: "var(--bento-green-muted)" }}>
+            {hasGainLoss
+              ? isMasked
+                ? "Untung/rugi tersembunyi"
+                : `${isTotalProfit ? "Untung" : "Rugi"} ${isTotalProfit ? "+" : "−"}${formatRupiah(Math.abs(totalGainLoss))} (${isTotalProfit ? "+" : ""}${gainLossPercent}%)`
+              : breakdown.investments.length > 0
+                ? "Isi modal beli untuk melihat untung/rugi"
+                : "Belum ada investasi tercatat"}
+          </p>
+        </div>
+
+        {/* Lavender: Aset Tetap & Fisik */}
+        <div
+          style={
+            {
+              "--color-text-primary": "var(--bento-lavender-fg)",
+            } as CSSProperties
+          }
+          className="bento-card-lift flex min-h-[192px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-lavender-bg)] p-5 text-[var(--bento-lavender-fg)]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              Aset Tetap &amp; Fisik
+            </span>
+            <span className="text-xs font-bold opacity-80">
+              {breakdown.fixedAssets.length} aset
+            </span>
+          </div>
+
+          <div className="my-2 overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-lavender-fg)] ${kpiSizeClass(fixedText)}`}
+            >
+              {fixedText}
+            </p>
+          </div>
+
+          <p
+            className="truncate text-xs font-semibold"
+            style={{ color: "var(--bento-lavender-muted)" }}
+          >
+            {breakdown.fixedAssets.length > 0
+              ? "Properti, kendaraan, gadget & lainnya"
+              : "Belum ada aset fisik tercatat"}
+          </p>
+        </div>
+
+        {/* Neutral: Kas Likuid & Utang summary (details live in Dompet / Kartu & Utang) */}
+        <div className="bento-card-lift flex min-h-[192px] flex-col justify-between rounded-[var(--radius-container)] border border-[var(--border)] bg-[var(--card)] p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-text-accent)]">
+              Kas &amp; Utang
+            </span>
+            <span className="text-xs font-bold text-[var(--muted-foreground)]">
+              {breakdown.liquidWallets.length} dompet · {breakdown.liabilities.length} utang
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-xs font-bold text-[var(--muted-foreground)]">
                 <span
                   aria-hidden="true"
-                  title="Batas 100% aset"
-                  style={{ left: marker100Left }}
-                  className="absolute -top-1 -bottom-1 w-0.5 bg-[var(--muted-foreground)]/50"
-                />
-              )}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--chart-income)]/15 text-[11px] font-bold text-[var(--chart-income)]"
+                >
+                  ↑
+                </span>
+                Kas likuid
+              </span>
+              <span className="tabular-nums font-mono text-sm font-extrabold text-[var(--foreground)]">
+                {formatRupiah(totalLiquidAssets, isMasked)}
+              </span>
             </div>
-
-            <div
-              className="relative h-4 text-[11px] font-semibold text-[var(--hero-card-muted)] tabular-nums"
-              aria-hidden="true"
-            >
-              <span className="absolute left-0">0%</span>
-              {maxRatioScale <= 150 && (
-                <>
-                  <span className="absolute -translate-x-1/2" style={{ left: marker35Left }}>
-                    35%
-                  </span>
-                  <span className="absolute -translate-x-1/2" style={{ left: marker50Left }}>
-                    50%
-                  </span>
-                </>
-              )}
-              <span className="absolute right-0">{maxRatioScale}%</span>
-            </div>
-          </div>
-
-          <div className="mt-3 pt-2.5 border-t border-[var(--border)]/60 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--muted-foreground)]">
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--color-success)]" aria-hidden="true" />
-              <span>Ideal (≤ 35%)</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--color-warning)]" aria-hidden="true" />
-              <span>Waspada (35%–50%)</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-xs font-bold text-[var(--muted-foreground)]">
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--destructive)]/15 text-[11px] font-bold text-[var(--destructive)]"
+                >
+                  ↓
+                </span>
+                Total utang
+              </span>
               <span
-                className="h-2 w-2 shrink-0 rounded-full bg-[var(--destructive)]"
-                aria-hidden="true"
-              />
-              <span>Bahaya (&gt; 50%)</span>
-            </span>
+                className={`tabular-nums font-mono text-sm font-extrabold ${
+                  isMasked ? "text-[var(--foreground)]" : "text-[var(--destructive)]"
+                }`}
+              >
+                {formatRupiah(totalLiabilities, isMasked)}
+              </span>
+            </div>
           </div>
+
+          <p className="truncate text-xs font-medium text-[var(--muted-foreground)]">
+            Rincian di menu Dompet &amp; Kartu &amp; Utang
+          </p>
         </div>
       </div>
 
-      {/* 4 Pillar Grid Metric Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Card className="p-3 sm:p-4 space-y-1">
-          <span className="text-xs font-bold text-[var(--muted-foreground)] uppercase tracking-wide">
-            1. Kas & Dompet
-          </span>
-          <p className="metric-value-compact font-extrabold text-[var(--foreground)]">
-            {formatRupiah(totalLiquidAssets, isMasked)}
-          </p>
-          <span className="text-[11px] text-[var(--muted-foreground)]">
-            {breakdown.liquidWallets.length} dompet aktif
-          </span>
-        </Card>
-
-        <Card className="p-3 sm:p-4 space-y-1">
-          <span className="text-xs font-bold text-[var(--muted-foreground)] uppercase tracking-wide">
-            2. Investasi
-          </span>
-          <p
-            className={`metric-value-compact font-extrabold ${
-              isMasked
-                ? "text-[var(--foreground)]"
-                : "text-[var(--color-text-success)]"
-            }`}
-          >
-            {formatRupiah(totalInvestmentAssets, isMasked)}
-          </p>
-          <span className="text-[11px] text-[var(--muted-foreground)]">
-            {breakdown.investments.length} portofolio tercatat
-          </span>
-        </Card>
-
-        <Card className="p-3 sm:p-4 space-y-1">
-          <span className="text-xs font-bold text-[var(--muted-foreground)] uppercase tracking-wide">
-            3. Aset Fisik
-          </span>
-          <p
-            className={`metric-value-compact font-extrabold ${
-              isMasked ? "text-[var(--foreground)]" : "text-[var(--color-text-info)]"
-            }`}
-          >
-            {formatRupiah(totalFixedAssets, isMasked)}
-          </p>
-          <span className="text-[11px] text-[var(--muted-foreground)]">
-            {breakdown.fixedAssets.length} aset fisik
-          </span>
-        </Card>
-
-        <Card className="p-3 sm:p-4 space-y-1">
-          <span className="text-xs font-bold text-[var(--muted-foreground)] uppercase tracking-wide">
-            4. Total Utang
-          </span>
-          <p
-            className={`metric-value-compact font-extrabold ${
-              isMasked ? "text-[var(--foreground)]" : "text-[var(--destructive)]"
-            }`}
-          >
-            {formatRupiah(totalLiabilities, isMasked)}
-          </p>
-          <span className="text-[11px] text-[var(--muted-foreground)]">
-            {breakdown.liabilities.length} kewajiban aktif
-          </span>
-        </Card>
-      </div>
-
-      {/* Main Asset Sections */}
-      <div className="space-y-6">
-        {/* Investment Assets Section */}
-        {renderAssetTable(
+      {/* Row 2: Investment | Fixed Assets side by side */}
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+        {renderAssetSection(
           "Portofolio Investasi",
           "investment",
           breakdown.investments,
           totalInvestmentAssets,
         )}
-
-        {/* Fixed Assets Section */}
-        {renderAssetTable("Aset Tetap & Fisik", "fixed", breakdown.fixedAssets, totalFixedAssets)}
-
-        {/* Integrated Liquid Wallets Summary */}
-        <Card className="space-y-4">
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
-            <h2 className="text-base font-extrabold text-[var(--foreground)]">
-              Saldo Kas & Rekening
-            </h2>
-            <span className="font-mono text-sm font-extrabold text-[var(--foreground)] tabular-nums shrink-0">
-              {formatRupiah(totalLiquidAssets, isMasked)}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {breakdown.liquidWallets.map((w) => (
-              <div
-                key={w.id}
-                className="flex items-center justify-between rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <BankBadge provider={w.provider} size="sm" className="shrink-0" />
-                  <span className="text-xs font-bold text-[var(--foreground)] truncate">
-                    {w.name}
-                  </span>
-                </div>
-                <strong className="font-mono text-xs font-bold text-[var(--foreground)] tabular-nums">
-                  {formatRupiah(w.balance, isMasked)}
-                </strong>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        {/* Integrated Debt & Liabilities Summary */}
-        <Card className="space-y-4">
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
-            <h2 className="text-base font-extrabold text-[var(--foreground)]">
-              Kewajiban & Liabilitas
-            </h2>
-            <span
-              className={`font-mono text-sm font-extrabold tabular-nums shrink-0 ${
-                isMasked ? "text-[var(--foreground)]" : "text-[var(--destructive)]"
-              }`}
-            >
-              {formatRupiah(totalLiabilities, isMasked)}
-            </span>
-          </div>
-
-          {breakdown.liabilities.length === 0 ? (
-            <div className="p-4 text-center text-xs text-[var(--color-text-success)] font-semibold">
-              Posisi aman. Tidak ada kewajiban utang aktif saat ini.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {breakdown.liabilities.map((l) => (
-                <div
-                  key={l.id}
-                  className="flex items-center justify-between rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3"
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <span className="block text-xs font-bold text-[var(--foreground)] truncate">
-                      {l.name}
-                    </span>
-                    <span className="block text-[10px] text-[var(--muted-foreground)]">
-                      {l.lender}
-                    </span>
-                  </div>
-                  <strong
-                    className={`font-mono text-xs font-bold tabular-nums ${
-                      isMasked ? "text-[var(--foreground)]" : "text-[var(--destructive)]"
-                    }`}
-                  >
-                    {formatRupiah(l.balance, isMasked)}
-                  </strong>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
+        {renderAssetSection("Aset Tetap & Fisik", "fixed", breakdown.fixedAssets, totalFixedAssets)}
       </div>
 
       {/* Modal Tambah / Edit Aset */}
@@ -739,7 +662,7 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
         footer={
           <div className="flex items-center justify-end gap-2">
             <Button
-              variant="ghost"
+              variant="secondary"
               onClick={() => setModalOpen(false)}
               disabled={createAssetMutation.isPending || updateAssetMutation.isPending}
             >
@@ -776,8 +699,8 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
               }}
               width="100%"
               options={[
-                { value: "investment", label: "Aset Investasi (Liquid/Growth)" },
-                { value: "fixed", label: "Aset Fisik (Tetap/Produktif)" },
+                { value: "investment", label: "Investasi (Likuid)" },
+                { value: "fixed", label: "Aset Fisik (Tetap)" },
               ]}
             />
 
@@ -797,7 +720,7 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <RupiahInput
-              label="Nilai Taksiran Sekarang"
+              label="Nilai Sekarang"
               value={formValuation}
               onChange={setFormValuation}
               placeholder="0"
@@ -805,7 +728,7 @@ export function AssetsPage({ onToast }: { onToast: (msg: string) => void }) {
             />
 
             <RupiahInput
-              label="Modal Beli Awal (Opsional)"
+              label="Modal Awal (Opsional)"
               value={formCost}
               onChange={setFormCost}
               placeholder="0"

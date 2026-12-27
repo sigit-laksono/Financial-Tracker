@@ -1,0 +1,26 @@
+{
+  "recipe": "astryx-oklch-v2",
+  "vibrancy": 55,
+  "modeStrategy": "light-and-dark",
+  "families": [
+    {
+      "id": "brand",
+      "name": "UANG Green",
+      "seed": "#61a054",
+      "anchors": [
+        {
+          "mode": "light",
+          "stop": 50,
+          "color": "#61a054",
+          "policy": "exact"
+        }
+      ]
+    },
+    {
+      "id": "neutral",
+      "name": "Sage Neutral",
+      "seed": "#6e756d",
+      "kind": "neutral"
+    }
+  ]
+}

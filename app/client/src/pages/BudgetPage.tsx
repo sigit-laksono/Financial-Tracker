@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banner } from "@astryxdesign/core/Banner";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
@@ -10,7 +10,6 @@ import type { CategoryBucket } from "../../../shared/src/dtos";
 import { RupiahInput } from "../components/AstryxInputs";
 import {
   AlertIcon,
-  BudgetIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   EditIcon,
@@ -30,13 +29,26 @@ import {
 import { budgetKeys, dashboardKeys, goalKeys, transactionKeys } from "../lib/queryKeys";
 import { usePrivacyMode } from "../lib/usePrivacyMode";
 
-type BucketFilterTab = CategoryBucket;
+type BucketFilterTab = "all" | CategoryBucket;
 type IncomeArchiveTab = "income" | "archived";
 
 const BUCKET_SHORT_LABELS: Record<CategoryBucket, string> = {
-  needs: "Needs",
-  wants: "Wants",
-  savings: "Savings",
+  needs: "Kebutuhan",
+  wants: "Keinginan",
+  savings: "Tabungan",
+};
+
+const BUCKET_FULL_LABELS: Record<BucketFilterTab, string> = {
+  all: "Semua Kelompok Anggaran",
+  needs: "Kebutuhan Hidup (Needs)",
+  wants: "Keinginan & Gaya Hidup (Wants)",
+  savings: "Tabungan & Utang (Savings & Debt)",
+};
+
+const BUCKET_ACCENT_COLOR: Record<CategoryBucket, string> = {
+  needs: "#38bdf8",
+  wants: "#fb923c",
+  savings: "#61a054",
 };
 
 const COLOR_PRESETS = [
@@ -63,13 +75,9 @@ export function BudgetPage({
   const queryClient = useQueryClient();
   const { isMasked } = usePrivacyMode();
 
-  // Bucket filter & accordion for unconfigured Rp 0 categories
-  const [activeBucketTab, setActiveBucketTab] = useState<BucketFilterTab>("needs");
-  const [showZeroByBucket, setShowZeroByBucket] = useState<Record<CategoryBucket, boolean>>({
-    needs: false,
-    wants: false,
-    savings: false,
-  });
+  // Bucket filter & toggle for unconfigured Rp 0 categories (only used once budget is set)
+  const [activeBucketTab, setActiveBucketTab] = useState<BucketFilterTab>("all");
+  const [showZeroCategories, setShowZeroCategories] = useState(false);
 
   // Modal Category Add/Edit state
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
@@ -319,8 +327,11 @@ export function BudgetPage({
   const isCurrentPeriod = data.isCurrentPeriod ?? true;
   const baselineFund = data.totalLiquidCash ?? data.estimatedIncome;
   const { unallocated, needs, wants, savings } = data;
-  const unallocatedPercent =
-    baselineFund > 0 ? Math.max(0, Math.round((unallocated / baselineFund) * 100)) : 0;
+  const totalAllocated = needs.allocated + wants.allocated + savings.allocated;
+  const totalSpent = needs.spent + wants.spent + savings.spent;
+  const totalUsedPercent =
+    totalAllocated > 0 ? Math.round((totalSpent / totalAllocated) * 100) : 0;
+  const totalRemainingBudget = totalAllocated - totalSpent;
 
   const openIncomeArchiveModal = () => {
     setIncomeArchiveTab("income");
@@ -441,518 +452,566 @@ export function BudgetPage({
       ? formatPeriodRangeLabel(data.periodStart, data.periodEnd)
       : formatMonthTitle(period);
 
-  const renderBucketSection = (
-    title: string,
-    bucketKey: CategoryBucket,
-    bucketData: {
-      allocated: number;
-      categoryAllocatedTotal: number;
-      allocationSource: "manual" | "categories" | "none";
-      remaining?: number;
-      allocatedPercent: number;
-      spent: number;
-      categories: BudgetCategorySummary[];
-    },
-    accentColor: string,
-  ) => {
-    const { allocated, spent, categories } = bucketData;
-    const percentUsed = allocated > 0 ? Math.round((spent / allocated) * 100) : 0;
-    const isOver = allocated > 0 && spent > allocated;
-    const isWarning = allocated > 0 && spent >= allocated * 0.8 && !isOver;
-
-    const configuredCategories = categories.filter(
-      (c) => c.budgetLimit > 0 || c.actualSpent > 0,
-    );
-    const unconfiguredCategories = categories.filter(
-      (c) => c.budgetLimit === 0 && c.actualSpent === 0,
-    );
-    const showZero = showZeroByBucket[bucketKey];
-    const displayedCategories = showZero ? categories : configuredCategories;
-
-    return (
-      <Card className="space-y-5 p-5 sm:p-6">
-        <div className="space-y-3 border-b border-[var(--border)] pb-4">
-          <h2 className="text-lg font-black text-[var(--foreground)]">{title}</h2>
-
-          {allocated > 0 ? (
-            <div className="space-y-2">
-              <div>
-                <span className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
-                  {isOver ? "Lebih dari budget" : "Sisa budget"}
-                </span>
-                <span
-                  className={`font-mono text-2xl font-black tabular-nums ${
-                    isOver ? "text-[var(--destructive)]" : "text-[var(--foreground)]"
-                  }`}
-                >
-                  {formatRupiah(isOver ? spent - allocated : allocated - spent, isMasked)}
-                </span>
-              </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface)]">
-                <div
-                  className={`h-full rounded-full transition-all duration-500 ${
-                    isOver
-                      ? "bg-[var(--destructive)]"
-                      : isWarning
-                        ? "bg-[var(--color-warning)]"
-                        : "bg-[var(--primary)]"
-                  }`}
-                  style={{ width: `${Math.min(100, percentUsed)}%` }}
-                />
-              </div>
-              <p className="text-xs text-[var(--muted-foreground)] tabular-nums">
-                Terpakai{" "}
-                <strong className="text-[var(--foreground)]">{formatRupiah(spent, isMasked)}</strong>{" "}
-                dari {formatRupiah(allocated, isMasked)} ({percentUsed}%)
-              </p>
-            </div>
-          ) : (
-            <p className="text-xs text-[var(--muted-foreground)]">
-              Belum ada budget. Atur budget lewat ikon edit di tiap kategori.
-            </p>
-          )}
-        </div>
-        {/* Categories Section: Aliran Pengeluaran Riil */}
-        <div className="space-y-3 pt-2">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--foreground)]">
-            Distribusi Pengeluaran Riil
-          </h3>
-
-          {categories.length === 0 ? (
-            <div className="rounded-[14px] border border-dashed border-[var(--border)] p-6 text-center space-y-2 bg-[var(--surface)]/50">
-              <p className="text-xs text-[var(--muted-foreground)]">
-                Belum ada kategori pengeluaran di kelompok {title}.
-              </p>
-              <Button
-                variant="secondary"
-                onClick={() => openCreateModal(bucketKey)}
-                className="min-h-[44px] px-3.5 text-xs font-semibold"
-              >
-                <PlusIcon className="w-3.5 h-3.5 mr-1" />
-                Tambah Kategori
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {displayedCategories.length === 0 ? (
-                <div className="rounded-[12px] border border-dashed border-[var(--border)] bg-[var(--surface)]/50 px-4 py-3 text-xs text-[var(--muted-foreground)]">
-                  Semua kategori ({unconfiguredCategories.length}) pada kelompok ini belum memiliki
-                  budget atau pengeluaran (Rp 0).
-                </div>
-              ) : (
-                <div className="divide-y divide-[var(--border)]">
-                  {displayedCategories.map((c) => {
-                    const sharePercent = spent > 0 ? Math.round((c.actualSpent / spent) * 100) : 0;
-                    const isMandatory = categoryMandatoryMap.get(c.categoryId) ?? false;
-                    const hasBudget = c.budgetLimit > 0;
-                    const barColor =
-                      c.status === "exceeded"
-                        ? "var(--destructive)"
-                        : c.status === "warning"
-                          ? "#f59e0b"
-                          : c.color || accentColor;
-
-                    return (
-                      <div key={c.categoryId} className="py-3.5 space-y-2">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="h-3 w-3 rounded-full shrink-0 shadow-xs"
-                            style={{ backgroundColor: c.color }}
-                            aria-hidden="true"
-                          />
-                          <strong className="min-w-0 flex-1 truncate text-sm font-bold text-[var(--foreground)]">
-                            {c.categoryName}
-                          </strong>
-                          {isMandatory && (
-                            <Badge tone="highlight" className="text-[10px] shrink-0">
-                              Wajib
-                            </Badge>
-                          )}
-                          <div className="flex shrink-0 items-center -mr-2">
-                            <button
-                              type="button"
-                              onClick={() => openEditModal(c)}
-                              title="Edit kategori dan budget"
-                              aria-label={`Edit kategori ${c.categoryName}`}
-                              className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--foreground)] transition-colors"
-                            >
-                              <EditIcon className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="h-1.5 w-full rounded-full bg-[var(--surface)] overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{
-                              width: `${hasBudget ? Math.min(100, c.percentUsed) : sharePercent}%`,
-                              backgroundColor: hasBudget ? barColor : c.color || accentColor,
-                            }}
-                          />
-                        </div>
-
-                        <div className="flex items-baseline justify-between gap-3 text-xs tabular-nums">
-                          <span className="font-sans text-[var(--muted-foreground)]">
-                            Terpakai{" "}
-                            <strong className="font-mono text-sm font-extrabold text-[var(--foreground)]">
-                              {formatRupiah(c.actualSpent, isMasked)}
-                            </strong>
-                          </span>
-                          {hasBudget ? (
-                            <span
-                              className={
-                                c.remaining < 0
-                                  ? "font-mono font-bold text-[var(--destructive)]"
-                                  : "font-mono font-bold text-[var(--chart-income)]"
-                              }
-                            >
-                              {c.remaining >= 0
-                                ? `Sisa ${formatRupiah(c.remaining, isMasked)}`
-                                : `Lebih ${formatRupiah(Math.abs(c.remaining), isMasked)}`}
-                            </span>
-                          ) : (
-                            <span className="font-sans text-[var(--muted-foreground)]">
-                              Belum ada budget
-                            </span>
-                          )}
-                        </div>
-
-                        {(hasBudget || c.actualSpent > 0) && (
-                          <p className="font-sans text-[11px] text-[var(--muted-foreground)]">
-                            {hasBudget
-                              ? `Budget ${formatRupiah(c.budgetLimit, isMasked)} · ${Math.round(c.percentUsed)}% terpakai`
-                              : `${sharePercent}% dari pengeluaran ${title.split(" ")[0]}`}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {unconfiguredCategories.length > 0 && (
-                <button
-                  type="button"
-                  aria-expanded={showZero}
-                  onClick={() =>
-                    setShowZeroByBucket((prev) => ({
-                      ...prev,
-                      [bucketKey]: !prev[bucketKey],
-                    }))
-                  }
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--card)] transition-colors"
-                >
-                  <span>
-                    {showZero
-                      ? `Sembunyikan kategori belum diatur (${unconfiguredCategories.length})`
-                      : `Tampilkan kategori belum diatur (Rp 0) (${unconfiguredCategories.length})`}
-                  </span>
-                  <span aria-hidden="true">{showZero ? "▲" : "▼"}</span>
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </Card>
-    );
+  const kpiSizeClass = (text: string) => {
+    if (text.length >= 14) return "text-[1.3rem] sm:text-[1.45rem] 2xl:text-[1.65rem]";
+    if (text.length >= 11) return "text-[1.45rem] sm:text-[1.6rem] 2xl:text-[1.8rem]";
+    return "text-[1.65rem] sm:text-[1.85rem] 2xl:text-[2.05rem]";
   };
 
-  const needsShareAmt = isCurrentPeriod ? (needs.remaining ?? 0) : needs.allocated;
-  const wantsShareAmt = isCurrentPeriod ? (wants.remaining ?? 0) : wants.allocated;
-  const savingsShareAmt = isCurrentPeriod ? (savings.remaining ?? 0) : savings.allocated;
-
-  const bucketFilterTabs: Array<{ id: BucketFilterTab; label: string }> = [
-    { id: "needs", label: "Kebutuhan" },
-    { id: "wants", label: "Keinginan" },
-    { id: "savings", label: "Tabungan & Utang" },
+  const allBudgetCategories = [
+    ...needs.categories,
+    ...wants.categories,
+    ...savings.categories,
   ];
 
-  const summaryPillars: Array<{
-    id: CategoryBucket;
-    label: string;
-    allocated: number;
-    spent: number;
-    allocatedPercent: number;
-    accentBg: string;
-    accentText: string;
-    dotColor: string;
-  }> = [
-    {
-      id: "needs",
-      label: "Kebutuhan (Needs)",
-      allocated: needs.allocated,
-      spent: needs.spent,
-      allocatedPercent: needs.allocatedPercent,
-      accentBg: "bg-[var(--color-info)]",
-      accentText: "text-[var(--color-text-info)]",
-      dotColor: "#38bdf8",
-    },
-    {
-      id: "wants",
-      label: "Keinginan (Wants)",
-      allocated: wants.allocated,
-      spent: wants.spent,
-      allocatedPercent: wants.allocatedPercent,
-      accentBg: "bg-[var(--color-warning)]",
-      accentText: "text-[var(--color-text-warning)]",
-      dotColor: "#fb923c",
-    },
-    {
-      id: "savings",
-      label: "Tabungan & Utang",
-      allocated: savings.allocated,
-      spent: savings.spent,
-      allocatedPercent: savings.allocatedPercent,
-      accentBg: "bg-[var(--color-success)]",
-      accentText: "text-[var(--color-text-success)]",
-      dotColor: "#4ade80",
-    },
-  ];
+  const activeCategoryPool =
+    activeBucketTab === "all"
+      ? allBudgetCategories
+      : activeBucketTab === "needs"
+        ? needs.categories
+        : activeBucketTab === "wants"
+          ? wants.categories
+          : savings.categories;
+
+  const activeAllocated =
+    activeBucketTab === "all"
+      ? totalAllocated
+      : activeBucketTab === "needs"
+        ? needs.allocated
+        : activeBucketTab === "wants"
+          ? wants.allocated
+          : savings.allocated;
+
+  const activeSpent =
+    activeBucketTab === "all"
+      ? totalSpent
+      : activeBucketTab === "needs"
+        ? needs.spent
+        : activeBucketTab === "wants"
+          ? wants.spent
+          : savings.spent;
+
+  const sortedPool = [...activeCategoryPool].sort((a, b) => {
+    const aConfigured = a.budgetLimit > 0 ? 1 : 0;
+    const bConfigured = b.budgetLimit > 0 ? 1 : 0;
+    if (aConfigured !== bConfigured) return bConfigured - aConfigured;
+    if (b.actualSpent !== a.actualSpent) return b.actualSpent - a.actualSpent;
+    return a.categoryName.localeCompare(b.categoryName, "id");
+  });
+
+  const configuredOrSpentCategories = sortedPool.filter(
+    (c) => c.budgetLimit > 0 || c.actualSpent > 0,
+  );
+  const zeroCategories = sortedPool.filter((c) => c.budgetLimit === 0 && c.actualSpent === 0);
+
+  // When no budget is configured yet for this scope, show all categories directly so the user can set limits right away.
+  const autoExpandAll = activeAllocated === 0;
+  const displayedCategories =
+    autoExpandAll || showZeroCategories ? sortedPool : configuredOrSpentCategories;
+
+  const totalBudgetText =
+    totalAllocated > 0 ? formatRupiah(totalAllocated, isMasked) : "Belum Diatur";
+  const needsBudgetText =
+    needs.allocated > 0 ? formatRupiah(needs.allocated, isMasked) : "Belum Diatur";
+  const wantsBudgetText =
+    wants.allocated > 0 ? formatRupiah(wants.allocated, isMasked) : "Belum Diatur";
+  const savingsBudgetText =
+    savings.allocated > 0 ? formatRupiah(savings.allocated, isMasked) : "Belum Diatur";
+
+  const needsUsedPct =
+    needs.allocated > 0 ? Math.round((needs.spent / needs.allocated) * 100) : 0;
+  const wantsUsedPct =
+    wants.allocated > 0 ? Math.round((wants.spent / wants.allocated) * 100) : 0;
+  const savingsUsedPct =
+    savings.allocated > 0 ? Math.round((savings.spent / savings.allocated) * 100) : 0;
+
+  const activeCardRing =
+    "ring-2 ring-[var(--color-accent)] ring-offset-2 ring-offset-[var(--bento-canvas,var(--color-background-card))]";
+  const activeGreenRing =
+    "ring-2 ring-[var(--foreground)] ring-offset-2 ring-offset-[var(--bento-canvas,var(--color-background-card))]";
 
   return (
     <div className="space-y-6">
-      {/* Page Heading + Cycle Switcher + Header CTA */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-extrabold text-[var(--foreground)]">Anggaran</h1>
+      {/* Clean Editorial Header: Title Left | Period Switcher + Primary CTA Right */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-extrabold leading-[1.08] tracking-tight text-[var(--foreground)] sm:text-[2.2rem]">
+            Anggaran <span className="text-[var(--color-accent)]">siklus.</span>
+          </h1>
+          {!isCurrentPeriod && (
+            <p className="mt-1 text-xs font-semibold text-[var(--muted-foreground)]">
+              Arsip siklus {formatMonthTitle(period)}
+            </p>
+          )}
+        </div>
 
-        <div className="w-full sm:w-auto flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="flex w-full sm:w-auto items-center justify-between gap-1 rounded-full border border-[var(--border)] bg-[var(--card)] px-2 py-1">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <div className="flex w-full items-center justify-between gap-1 rounded-xl border border-[var(--border)] bg-[var(--card)] px-1.5 py-1 sm:w-auto">
             <button
               type="button"
               onClick={() => onPeriodChange(shiftMonth(period, -1))}
               aria-label="Siklus sebelumnya"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--surface)]"
+              className="inline-flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-[9px] text-[var(--foreground)] transition-colors hover:bg-[var(--surface)]"
             >
-              <ChevronLeftIcon className="w-5 h-5" />
+              <ChevronLeftIcon className="h-4 w-4" />
             </button>
-            <span className="tabular-nums whitespace-nowrap px-2 text-xs font-semibold text-[var(--foreground)] sm:text-sm">
+            <span className="tabular-nums whitespace-nowrap px-2.5 text-xs font-bold text-[var(--foreground)] sm:text-sm">
               {periodRangeLabel}
             </span>
             <button
               type="button"
               onClick={() => onPeriodChange(shiftMonth(period, 1))}
               aria-label="Siklus berikutnya"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--surface)]"
+              className="inline-flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-[9px] text-[var(--foreground)] transition-colors hover:bg-[var(--surface)]"
             >
-              <ChevronRightIcon className="w-5 h-5" />
+              <ChevronRightIcon className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:w-auto sm:items-center">
-            <Button
-              variant="secondary"
-              onClick={openIncomeArchiveModal}
-              className="w-full sm:w-auto justify-center gap-1.5 px-3 text-xs leading-tight sm:px-4 sm:text-sm"
-            >
-              <span>Pemasukan &amp; Arsip</span>
-              {archivedCategories.length > 0 && (
-                <Badge tone="neutral" className="text-[10px] px-1.5 py-0">
-                  {archivedCategories.length}
-                </Badge>
-              )}
-            </Button>
+          <Button
+            onClick={() => openCreateModal(activeBucketTab === "all" ? "needs" : activeBucketTab)}
+            className="w-full shrink-0 justify-center gap-1.5 sm:w-auto"
+          >
+            <PlusIcon className="h-4 w-4" />
+            <span>Tambah Kategori</span>
+          </Button>
+        </div>
+      </div>
 
+      {/* Row 1: 4 Interactive Bento Summary Cards (Double as Bucket Filter Tabs — Zero Duplicate Tab Bar) */}
+      <div
+        role="tablist"
+        aria-label="Filter kelompok anggaran"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {/* Card 1 (Neutral): Total Anggaran Siklus */}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeBucketTab === "all"}
+          onClick={() => setActiveBucketTab("all")}
+          className={`bento-card-lift flex min-h-[184px] flex-col justify-between rounded-[var(--radius-container)] border border-[var(--border)] bg-[var(--card)] p-5 text-left transition-all ${
+            activeBucketTab === "all" ? activeCardRing : "hover:border-[var(--color-border-emphasized)]"
+          }`}
+        >
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-text-accent)]">
+              Total Anggaran
+            </span>
+            <span className="text-xs font-bold text-[var(--muted-foreground)]">
+              {totalAllocated > 0 ? `${totalUsedPercent}%` : `${allBudgetCategories.length} pos`}
+            </span>
+          </div>
+
+          <div className="my-2 w-full overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--foreground)] ${kpiSizeClass(totalBudgetText)}`}
+            >
+              {totalBudgetText}
+            </p>
+          </div>
+
+          <div className="w-full space-y-1.5">
+            {totalAllocated > 0 && (
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface)]">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    totalUsedPercent > 100
+                      ? "bg-[var(--destructive)]"
+                      : totalUsedPercent >= 80
+                        ? "bg-[var(--color-warning)]"
+                        : "bg-[var(--color-accent)]"
+                  }`}
+                  style={{ width: `${Math.min(100, Math.max(totalSpent > 0 ? 6 : 0, totalUsedPercent))}%` }}
+                />
+              </div>
+            )}
+            <p className="truncate text-xs font-semibold text-[var(--muted-foreground)]">
+              {totalAllocated > 0
+                ? `Terpakai ${formatRupiah(totalSpent, isMasked)} · ${
+                    totalRemainingBudget >= 0
+                      ? `Sisa ${formatRupiah(totalRemainingBudget, isMasked)}`
+                      : `Lebih ${formatRupiah(Math.abs(totalRemainingBudget), isMasked)}`
+                  }`
+                : `Terpakai ${formatRupiah(totalSpent, isMasked)} · Dana likuid ${formatRupiah(baselineFund, isMasked)}`}
+            </p>
+            {totalAllocated > 0 && (
+              <p
+                className={`truncate text-[11px] font-bold ${
+                  !isMasked && unallocated < 0
+                    ? "text-[var(--destructive)]"
+                    : "text-[var(--muted-foreground)]"
+                }`}
+              >
+                {unallocated >= 0
+                  ? `Dana likuid ${formatRupiah(baselineFund, isMasked)} (belum alokasi ${formatRupiah(unallocated, isMasked)})`
+                  : `Melebihi dana likuid sebesar ${formatRupiah(Math.abs(unallocated), isMasked)}`}
+              </p>
+            )}
+          </div>
+        </button>
+
+        {/* Card 2 (Sky Blue): Kebutuhan (Needs) */}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeBucketTab === "needs"}
+          onClick={() => setActiveBucketTab("needs")}
+          style={
+            {
+              "--color-text-primary": "var(--bento-sky-fg)",
+            } as CSSProperties
+          }
+          className={`bento-card-lift flex min-h-[184px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-sky-bg)] p-5 text-left text-[var(--bento-sky-fg)] transition-all ${
+            activeBucketTab === "needs" ? activeCardRing : ""
+          }`}
+        >
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              Kebutuhan
+            </span>
+            <span className="text-xs font-bold opacity-80">
+              {needs.allocated > 0 ? `${needsUsedPct}%` : `${needs.categories.length} pos`}
+            </span>
+          </div>
+
+          <div className="my-2 w-full overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-sky-fg)] ${kpiSizeClass(needsBudgetText)}`}
+            >
+              {needsBudgetText}
+            </p>
+          </div>
+
+          <div className="w-full space-y-1.5">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-black/15">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  needsUsedPct > 100 ? "bg-[var(--destructive)]" : "bg-[var(--color-accent)]"
+                }`}
+                style={{
+                  width: `${
+                    needs.allocated > 0
+                      ? Math.min(100, Math.max(needs.spent > 0 ? 6 : 0, needsUsedPct))
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+            <p className="truncate text-xs font-semibold" style={{ color: "var(--bento-sky-muted)" }}>
+              Terpakai {formatRupiah(needs.spent, isMasked)}
+              {needs.allocated > 0 &&
+                (needs.allocated - needs.spent >= 0
+                  ? ` · Sisa ${formatRupiah(needs.allocated - needs.spent, isMasked)}`
+                  : ` · Lebih ${formatRupiah(needs.spent - needs.allocated, isMasked)}`)}
+            </p>
+          </div>
+        </button>
+
+        {/* Card 3 (Peach): Keinginan (Wants) */}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeBucketTab === "wants"}
+          onClick={() => setActiveBucketTab("wants")}
+          style={
+            {
+              "--color-text-primary": "var(--bento-peach-fg)",
+            } as CSSProperties
+          }
+          className={`bento-card-lift flex min-h-[184px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-peach-bg)] p-5 text-left text-[var(--bento-peach-fg)] transition-all ${
+            activeBucketTab === "wants" ? activeCardRing : ""
+          }`}
+        >
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              Keinginan
+            </span>
+            <span className="text-xs font-bold opacity-80">
+              {wants.allocated > 0 ? `${wantsUsedPct}%` : `${wants.categories.length} pos`}
+            </span>
+          </div>
+
+          <div className="my-2 w-full overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-peach-fg)] ${kpiSizeClass(wantsBudgetText)}`}
+            >
+              {wantsBudgetText}
+            </p>
+          </div>
+
+          <div className="w-full space-y-1.5">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-black/15">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  wantsUsedPct > 100 ? "bg-[var(--destructive)]" : "bg-[var(--color-accent)]"
+                }`}
+                style={{
+                  width: `${
+                    wants.allocated > 0
+                      ? Math.min(100, Math.max(wants.spent > 0 ? 6 : 0, wantsUsedPct))
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+            <p className="truncate text-xs font-semibold" style={{ color: "var(--bento-peach-muted)" }}>
+              Terpakai {formatRupiah(wants.spent, isMasked)}
+              {wants.allocated > 0 &&
+                (wants.allocated - wants.spent >= 0
+                  ? ` · Sisa ${formatRupiah(wants.allocated - wants.spent, isMasked)}`
+                  : ` · Lebih ${formatRupiah(wants.spent - wants.allocated, isMasked)}`)}
+            </p>
+          </div>
+        </button>
+
+        {/* Card 4 (Green): Tabungan & Utang (Savings & Debt) */}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeBucketTab === "savings"}
+          onClick={() => setActiveBucketTab("savings")}
+          style={
+            {
+              "--color-text-primary": "var(--bento-green-fg)",
+            } as CSSProperties
+          }
+          className={`bento-card-lift flex min-h-[184px] flex-col justify-between rounded-[var(--radius-container)] bg-[var(--bento-green-bg)] p-5 text-left text-[var(--bento-green-fg)] transition-all ${
+            activeBucketTab === "savings" ? activeGreenRing : ""
+          }`}
+        >
+          <div className="flex w-full items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider opacity-85">
+              Tabungan &amp; Utang
+            </span>
+            <span
+              className="inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-bold"
+              style={{ backgroundColor: "var(--bento-green-chip)" }}
+            >
+              {savings.allocated > 0 ? `${savingsUsedPct}%` : `${savings.categories.length} pos`}
+            </span>
+          </div>
+
+          <div className="my-2 w-full overflow-hidden">
+            <p
+              className={`bento-kpi-value font-extrabold text-[var(--bento-green-fg)] ${kpiSizeClass(savingsBudgetText)}`}
+            >
+              {savingsBudgetText}
+            </p>
+          </div>
+
+          <div className="w-full space-y-1.5">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-black/20">
+              <div
+                className="h-full rounded-full bg-white/85 transition-all duration-500"
+                style={{
+                  width: `${
+                    savings.allocated > 0
+                      ? Math.min(100, Math.max(savings.spent > 0 ? 6 : 0, savingsUsedPct))
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
+            <p className="truncate text-xs font-semibold" style={{ color: "var(--bento-green-muted)" }}>
+              Terealisasi {formatRupiah(savings.spent, isMasked)}
+              {savings.allocated > 0 && ` dari ${formatRupiah(savings.allocated, isMasked)}`}
+            </p>
+          </div>
+        </button>
+      </div>
+
+      {/* Row 2: Compact Category Grid + Secondary Toolbar Actions */}
+      <Card className="space-y-4 p-5">
+        <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-extrabold text-[var(--foreground)]">
+              {BUCKET_FULL_LABELS[activeBucketTab]}
+            </h2>
+            <p className="text-xs text-[var(--muted-foreground)]">
+              {activeAllocated > 0 ? (
+                <>
+                  Terpakai{" "}
+                  <strong className="tabular-nums font-mono text-[var(--foreground)]">
+                    {formatRupiah(activeSpent, isMasked)}
+                  </strong>{" "}
+                  dari{" "}
+                  <strong className="tabular-nums font-mono text-[var(--foreground)]">
+                    {formatRupiah(activeAllocated, isMasked)}
+                  </strong>
+                </>
+              ) : (
+                "Klik Atur Pagu pada kategori di bawah untuk mulai menentukan batas belanja siklus ini."
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
+              size="sm"
               disabled={copyPreviousMutation.isPending}
               onClick={() => copyPreviousMutation.mutate()}
               title="Salin budget kategori dari siklus sebelumnya"
-              className="w-full sm:w-auto justify-center px-3 text-xs leading-tight sm:px-4 sm:text-sm"
             >
               {copyPreviousMutation.isPending ? "Menyalin..." : "Salin Siklus Lalu"}
             </Button>
 
             <Button
-              onClick={() => openCreateModal(activeBucketTab)}
-              className="col-span-2 sm:col-auto w-full sm:w-auto justify-center gap-1.5 px-3 text-xs leading-tight sm:px-4 sm:text-sm"
+              variant="secondary"
+              size="sm"
+              onClick={openIncomeArchiveModal}
+              className="gap-1.5"
             >
-              <PlusIcon className="w-4 h-4" />
-              <span>Tambah Kategori</span>
+              <span>Pemasukan &amp; Arsip</span>
+              {archivedCategories.length > 0 && (
+                <Badge tone="neutral">{archivedCategories.length}</Badge>
+              )}
             </Button>
           </div>
         </div>
-      </div>
 
-      {/* Zero-Based Liquid Cash Budgeting Hero Banner */}
-      <div className="relative overflow-hidden rounded-[24px] border border-[var(--hero-border)] bg-[var(--hero-bg)] text-[var(--hero-card-foreground)] p-6 sm:p-8 shadow-sm transition-all">
-        <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--hero-border)] bg-[var(--hero-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--hero-card-foreground)]">
-              <BudgetIcon className="w-3.5 h-3.5 text-[var(--primary)]" />
-              <span>Total Dana Likuid Tersedia</span>
-              {!isCurrentPeriod && (
-                <Badge tone="neutral" className="ml-1 text-[10px]">
-                  Siklus {formatMonthTitle(period)}
-                </Badge>
-              )}
-            </div>
-            <div className="flex items-baseline gap-2">
-              <p className="font-mono text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-[var(--hero-card-foreground)] tabular-nums">
-                {formatRupiah(baselineFund, isMasked)}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-col items-start sm:items-end gap-2">
-            <div className="rounded-[14px] border border-[var(--hero-inner-border)] bg-[var(--hero-surface)] p-4 text-left sm:text-right">
-              <span className="text-xs font-semibold text-[var(--hero-card-muted)]">
-                {unallocated >= 0 ? "Sisa Dana Belum Dialokasikan:" : "Kelebihan Alokasi Anggaran:"}
-              </span>
-              <p
-                className={`font-mono text-2xl font-black tabular-nums ${
-                  isMasked
-                    ? "text-[var(--hero-card-foreground)]"
-                    : unallocated === 0
-                      ? "text-[var(--chart-income)]"
-                      : unallocated > 0
-                        ? "text-[var(--color-text-secondary)]"
-                        : "text-[var(--destructive)]"
-                }`}
-              >
-                {formatRupiah(Math.abs(unallocated), isMasked)}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Komposisi Anggaran Visual Bar */}
-        <div className="mt-6 border-t border-[var(--hero-border)] pt-4 space-y-3">
-          <div className="h-4 w-full rounded-full bg-[var(--surface)] overflow-hidden flex border border-[var(--border)] p-0.5 gap-0.5 shadow-inner">
-            {needs.allocatedPercent > 0 && (
-              <div
-                className="bg-[#38bdf8] rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, needs.allocatedPercent)}%` }}
-                title={`Kebutuhan: ${needs.allocatedPercent}% (${formatRupiah(needsShareAmt, isMasked)})`}
-              />
-            )}
-            {wants.allocatedPercent > 0 && (
-              <div
-                className="bg-[#fb923c] rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, wants.allocatedPercent)}%` }}
-                title={`Keinginan: ${wants.allocatedPercent}% (${formatRupiah(wantsShareAmt, isMasked)})`}
-              />
-            )}
-            {savings.allocatedPercent > 0 && (
-              <div
-                className="bg-[#4ade80] rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, savings.allocatedPercent)}%` }}
-                title={`Tabungan & Utang: ${savings.allocatedPercent}% (${formatRupiah(savingsShareAmt, isMasked)})`}
-              />
-            )}
-            {unallocated > 0 && (
-              <div
-                className="bg-[var(--color-track)] rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, unallocatedPercent)}%` }}
-                title={`Belum Dialokasikan: ${unallocatedPercent}% (${formatRupiah(unallocated, isMasked)})`}
-              />
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {summaryPillars.map((pillar) => {
-          const pctUsed =
-            pillar.allocated > 0 ? Math.round((pillar.spent / pillar.allocated) * 100) : 0;
-          const isSelected = activeBucketTab === pillar.id;
-          return (
-            <button
-              key={pillar.id}
-              type="button"
-              onClick={() => setActiveBucketTab(pillar.id)}
-              className={`rounded-[16px] border p-4 text-left transition-all ${
-                isSelected
-                  ? "border-[var(--primary)] bg-[var(--card)] ring-2 ring-[var(--primary)]/20"
-                  : "border-[var(--border)] bg-[var(--card)] hover:border-[var(--control-border)]"
-              }`}
+        {sortedPool.length === 0 ? (
+          <div className="space-y-3 rounded-[12px] border border-dashed border-[var(--border)] bg-[var(--surface)]/50 p-6 text-center">
+            <p className="text-xs text-[var(--muted-foreground)]">
+              Belum ada kategori pada kelompok ini.
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => openCreateModal(activeBucketTab === "all" ? "needs" : activeBucketTab)}
+              className="gap-1.5"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`flex min-w-0 items-center gap-1.5 text-xs font-extrabold ${pillar.accentText}`}
-                >
-                  <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: pillar.dotColor }}
-                    aria-hidden="true"
-                  />
-                  {pillar.label}
-                </span>
-                <span className="font-mono text-xs font-bold text-[var(--muted-foreground)] tabular-nums">
-                  {pillar.allocatedPercent}%
-                </span>
-              </div>
-              <p className="mt-1 font-mono text-base font-extrabold text-[var(--foreground)] tabular-nums">
-                {pillar.allocated > 0 ? formatRupiah(pillar.allocated, isMasked) : "Belum Diatur"}
-              </p>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface)]">
-                <div
-                  className={`h-full rounded-full transition-all ${
-                    pctUsed > 100 ? "bg-[var(--destructive)]" : pillar.accentBg
-                  }`}
-                  style={{ width: `${Math.min(100, pctUsed)}%` }}
-                />
-              </div>
-              <p className="mt-1.5 flex items-baseline justify-between gap-2 text-[11px] text-[var(--muted-foreground)] tabular-nums">
-                <span>
-                  Terpakai {formatRupiah(pillar.spent, isMasked)} ({pctUsed}%)
-                </span>
-                {pillar.allocated > 0 && (
-                  <span
-                    className={`font-bold ${
-                      pillar.allocated - pillar.spent < 0
-                        ? "text-[var(--destructive)]"
-                        : "text-[var(--chart-income)]"
-                    }`}
+              <PlusIcon className="h-3.5 w-3.5" />
+              <span>Tambah Kategori</span>
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {displayedCategories.map((c) => {
+                const isMandatory = categoryMandatoryMap.get(c.categoryId) ?? false;
+                const hasBudget = c.budgetLimit > 0;
+                const accentFallback = BUCKET_ACCENT_COLOR[c.bucket] ?? "#61a054";
+                const sharePercent =
+                  activeSpent > 0 ? Math.round((c.actualSpent / activeSpent) * 100) : 0;
+                const barColor =
+                  c.status === "exceeded"
+                    ? "var(--destructive)"
+                    : c.status === "warning"
+                      ? "#f59e0b"
+                      : c.color || accentFallback;
+
+                return (
+                  <div
+                    key={c.categoryId}
+                    className="flex flex-col justify-between gap-2.5 rounded-[12px] border border-[var(--border)] bg-[var(--surface)]/65 p-3.5 transition-colors hover:border-[var(--color-border-emphasized)]"
                   >
-                    {pillar.allocated - pillar.spent >= 0
-                      ? `Sisa ${formatRupiah(pillar.allocated - pillar.spent, isMasked)}`
-                      : `Lebih ${formatRupiah(pillar.spent - pillar.allocated, isMasked)}`}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: c.color || accentFallback }}
+                          aria-hidden="true"
+                        />
+                        <strong className="truncate text-sm font-bold text-[var(--foreground)]">
+                          {c.categoryName}
+                        </strong>
+                        {activeBucketTab === "all" && (
+                          <Badge tone="neutral">{BUCKET_SHORT_LABELS[c.bucket]}</Badge>
+                        )}
+                        {isMandatory && <Badge tone="highlight">Wajib</Badge>}
+                      </div>
+
+                      {hasBudget ? (
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(c)}
+                          title="Edit kategori dan pagu"
+                          aria-label={`Edit kategori ${c.categoryName}`}
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--card)] hover:text-[var(--foreground)]"
+                        >
+                          <EditIcon className="h-4 w-4" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(c)}
+                          className="inline-flex h-8 shrink-0 items-center rounded-[9px] border border-[var(--border)] bg-[var(--card)] px-2.5 text-xs font-semibold text-[var(--primary)] transition-colors hover:border-[var(--color-accent)]"
+                        >
+                          Atur Pagu
+                        </button>
+                      )}
+                    </div>
+
+                    {(hasBudget || c.actualSpent > 0) && (
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--card)]">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${hasBudget ? Math.min(100, c.percentUsed) : sharePercent}%`,
+                            backgroundColor: hasBudget ? barColor : c.color || accentFallback,
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex items-baseline justify-between gap-2 text-xs">
+                      <span className="text-[var(--muted-foreground)]">
+                        Terpakai{" "}
+                        <strong className="tabular-nums font-mono text-sm font-extrabold text-[var(--foreground)]">
+                          {formatRupiah(c.actualSpent, isMasked)}
+                        </strong>
+                      </span>
+
+                      {hasBudget ? (
+                        <span
+                          className={`tabular-nums font-mono font-bold ${
+                            c.remaining < 0
+                              ? "text-[var(--destructive)]"
+                              : "text-[var(--chart-income)]"
+                          }`}
+                        >
+                          {c.remaining >= 0
+                            ? `Sisa ${formatRupiah(c.remaining, isMasked)}`
+                            : `Lebih ${formatRupiah(Math.abs(c.remaining), isMasked)}`}
+                        </span>
+                      ) : (
+                        <span className="text-[var(--muted-foreground)]">Belum ada pagu</span>
+                      )}
+                    </div>
+
+                    {hasBudget && (
+                      <p className="text-[11px] text-[var(--muted-foreground)]">
+                        Pagu {formatRupiah(c.budgetLimit, isMasked)} · {Math.round(c.percentUsed)}%
+                        terpakai
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {!autoExpandAll && zeroCategories.length > 0 && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  aria-expanded={showZeroCategories}
+                  onClick={() => setShowZeroCategories((v) => !v)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--primary)] transition-colors hover:border-[var(--color-accent)]"
+                >
+                  <span>
+                    {showZeroCategories
+                      ? `Sembunyikan kategori Rp 0 (${zeroCategories.length})`
+                      : `Tampilkan ${zeroCategories.length} kategori belum diatur (Rp 0)`}
                   </span>
-                )}
-              </p>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Tab kelompok: Kebutuhan | Keinginan | Tabungan & Utang */}
-      <div className="border-b border-[var(--border)] pb-3">
-        <div
-          role="tablist"
-          aria-label="Kelompok anggaran"
-          className="grid grid-cols-3 gap-1 sm:flex sm:flex-wrap sm:items-center sm:gap-2"
-        >
-          {bucketFilterTabs.map((tabItem) => {
-            const isActive = activeBucketTab === tabItem.id;
-            return (
-              <button
-                key={tabItem.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveBucketTab(tabItem.id)}
-                className={`min-h-[44px] rounded-[12px] px-1.5 text-center text-xs font-bold leading-tight transition-all sm:px-4 sm:text-sm ${
-                  isActive
-                    ? "bg-[var(--primary-solid)] text-[var(--primary-solid-foreground)] shadow-sm"
-                    : "text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--foreground)]"
-                }`}
-              >
-                {tabItem.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 3 Main Envelopes */}
-      <div className="space-y-6">
-        {activeBucketTab === "needs" &&
-          renderBucketSection("Kebutuhan Hidup (Needs)", "needs", needs, "#38bdf8")}
-        {activeBucketTab === "wants" &&
-          renderBucketSection("Keinginan & Gaya Hidup (Wants)", "wants", wants, "#fb923c")}
-        {activeBucketTab === "savings" &&
-          renderBucketSection("Tabungan & Utang (Savings & Debt)", "savings", savings, "#4ade80")}
-      </div>
+                  <span aria-hidden="true">{showZeroCategories ? "▲" : "▼"}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
 
       {/* Modal Tambah / Edit Kategori */}
       <ModalSheet
@@ -963,7 +1022,7 @@ export function BudgetPage({
         footer={
           <div className="flex items-center justify-end gap-2">
             <Button
-              variant="ghost"
+              variant="secondary"
               onClick={() => setCategoryModalOpen(false)}
               disabled={createCategoryMutation.isPending || updateCategoryMutation.isPending}
             >
@@ -983,7 +1042,7 @@ export function BudgetPage({
           {modalError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-[14px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
+              className="flex items-start gap-2 rounded-[10px] border border-[var(--destructive)] bg-[var(--destructive)]/10 p-3 text-xs text-[var(--destructive)]"
             >
               <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{modalError}</span>
@@ -1000,7 +1059,7 @@ export function BudgetPage({
           />
 
           <Selector
-            label="Kelompok Anggaran (Variabel Utama)"
+            label="Kelompok Anggaran"
             value={modalBucket}
             onChange={(val) => {
               if (val) setModalBucket(val as CategoryBucket);
@@ -1014,8 +1073,8 @@ export function BudgetPage({
           />
 
           <RupiahInput
-            label="Pagu Kategori Siklus Ini (Opsional)"
-            description={`Batas belanja custom pada siklus ${periodRangeLabel} untuk kategori ini.`}
+            label="Pagu Siklus Ini (Opsional)"
+            description={`Batas belanja pada siklus ${periodRangeLabel} untuk kategori ini.`}
             value={modalLimit}
             onChange={setModalLimit}
             placeholder="0"
@@ -1029,11 +1088,11 @@ export function BudgetPage({
             width="100%"
           />
 
-          <div className="space-y-1.5">
-            <span className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
+          <div className="space-y-2">
+            <span className="block text-[length:var(--text-label-size,1rem)] font-[var(--text-label-weight,500)] leading-[var(--text-label-leading,1.5)] text-[var(--color-text-primary)]">
               Warna Penanda
             </span>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2">
               {COLOR_PRESETS.map((color) => {
                 const isSelected = modalColor.toLowerCase() === color.toLowerCase();
                 return (
@@ -1041,9 +1100,9 @@ export function BudgetPage({
                     key={color}
                     type="button"
                     onClick={() => setModalColor(color)}
-                    className={`h-8 w-8 rounded-full transition-transform ${
+                    className={`h-7 w-7 rounded-full transition-transform ${
                       isSelected
-                        ? "scale-110 ring-2 ring-[var(--primary)] ring-offset-2 ring-offset-[var(--card)]"
+                        ? "scale-110 ring-2 ring-[var(--color-accent)] ring-offset-2 ring-offset-[var(--card)]"
                         : "hover:scale-105"
                     }`}
                     style={{ backgroundColor: color }}
@@ -1055,7 +1114,7 @@ export function BudgetPage({
           </div>
 
           {editingCategory && (
-            <div className="border-t border-[var(--border)] pt-4">
+            <div className="border-t border-[var(--border)] pt-3">
               <Button
                 type="button"
                 variant="secondary"
@@ -1064,10 +1123,10 @@ export function BudgetPage({
                   setDeleteConfirmText("");
                   setDeletingCategory(editingCategory);
                 }}
-                className="min-h-[44px] w-full justify-center border-[var(--destructive)]/40 text-[var(--destructive)]!"
+                className="w-full justify-center border-[var(--destructive)]/40 text-[var(--destructive)]!"
               >
-                <TrashIcon className="mr-1.5 h-4 w-4" />
-                Hapus Kategori Ini
+                <TrashIcon className="h-4 w-4" />
+                <span>Hapus Kategori Ini</span>
               </Button>
             </div>
           )}

@@ -4,7 +4,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Card } from "@astryxdesign/core/Card";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { LockIcon, MoonIcon, SunIcon } from "../../components/Icons";
+import { EyeIcon, EyeOffIcon, LockIcon, MoonIcon, SunIcon } from "../../components/Icons";
 import { Badge, Button } from "../../components/UI";
 import { api, ApiError } from "../../lib/api";
 
@@ -26,6 +26,7 @@ export function ProfileSecurityTab({
   const queryClient = useQueryClient();
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
+  const [showPin, setShowPin] = useState(false);
   const [pinError, setPinError] = useState("");
   const [isPending, setIsPending] = useState(false);
 
@@ -78,7 +79,7 @@ export function ProfileSecurityTab({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <Card variant="default" padding={5}>
         <div className="space-y-4">
           <div>
@@ -130,7 +131,7 @@ export function ProfileSecurityTab({
           <form onSubmit={handlePinSubmit} className="space-y-3.5">
             {pinConfigured && (
               <TextInput
-                type="password"
+                type={showPin ? "text" : "password"}
                 label="PIN Saat Ini"
                 value={currentPin}
                 onChange={setCurrentPin}
@@ -140,7 +141,7 @@ export function ProfileSecurityTab({
               />
             )}
             <TextInput
-              type="password"
+              type={showPin ? "text" : "password"}
               label={
                 pinConfigured
                   ? "PIN Baru (kosongkan jika ingin mematikan kunci)"
@@ -152,6 +153,17 @@ export function ProfileSecurityTab({
               autoComplete="new-password"
               width="100%"
             />
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowPin((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-[8px] px-2 py-1 text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
+              >
+                {showPin ? <EyeOffIcon className="h-3.5 w-3.5" /> : <EyeIcon className="h-3.5 w-3.5" />}
+                <span>{showPin ? "Sembunyikan PIN" : "Tampilkan PIN"}</span>
+              </button>
+            </div>
 
             {pinError && <Banner status="error" title={pinError} collapsible={false} />}
 

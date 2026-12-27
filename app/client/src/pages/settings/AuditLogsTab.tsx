@@ -6,6 +6,31 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Badge, Button, StateView } from "../../components/UI";
 import { api, type AuditLogDto } from "../../lib/api";
 import { formatMonthTitle, formatRupiah, formatShortDate } from "../../lib/format";
+import { usePrivacyMode } from "../../lib/usePrivacyMode";
+
+const ENUM_VALUE_LABELS: Record<string, string> = {
+  card_installment: "Cicilan CC",
+  loan: "Pinjaman Tunai",
+  payroll: "Potong Gaji",
+  receivable: "Piutang",
+  payable: "Utang",
+  expense: "Pengeluaran",
+  income: "Pemasukan",
+  transfer: "Transfer",
+  settlement: "Pembayaran Tagihan",
+  debt_collection: "Penerimaan Piutang",
+  loan_disbursement: "Pencairan Pinjaman",
+  debt_disbursement: "Pemberian Pinjaman",
+  adjustment: "Penyesuaian Saldo",
+  credit_card: "Kartu Kredit",
+  bank: "Rekening Bank",
+  ewallet: "E-Wallet",
+  cash: "Tunai",
+  spending: "Kas Harian",
+  savings: "Tabungan",
+  all: "Semua Data",
+  transactions: "Transaksi Saja",
+};
 
 const ENTITY_TYPE_LABELS: Record<string, string> = {
   transaction: "Transaksi",
@@ -170,16 +195,19 @@ export interface FormattedAuditEntry {
   value: string;
 }
 
-function formatScalarValue(key: string, val: unknown): string {
+function formatScalarValue(key: string, val: unknown, isMasked = false): string {
   if (val === null || val === undefined) return "—";
   if (typeof val === "boolean") return val ? "Ya" : "Tidak";
   if (typeof val === "number") {
     if (AMOUNT_KEYS.has(key) || /amount|balance|salary|limit|fee|delta|nominal/i.test(key)) {
-      return formatRupiah(val);
+      return formatRupiah(val, isMasked);
     }
     return val.toLocaleString("id-ID");
   }
   if (typeof val === "string") {
+    if (ENUM_VALUE_LABELS[val]) {
+      return ENUM_VALUE_LABELS[val];
+    }
     if ((TIMESTAMP_KEYS.has(key) && !Number.isNaN(Date.parse(val))) || ISO_UTC_REGEX.test(val)) {
       return formatJakartaDateTime(val);
     }
@@ -198,13 +226,19 @@ function formatScalarValue(key: string, val: unknown): string {
     const entries = Object.entries(val as Record<string, unknown>);
     if (entries.length === 0) return "—";
     return entries
-      .map(([k, v]) => `${FIELD_LABELS[k] ?? humanizeFallback(k)}: ${formatScalarValue(k, v)}`)
+      .map(
+        ([k, v]) =>
+          `${FIELD_LABELS[k] ?? humanizeFallback(k)}: ${formatScalarValue(k, v, isMasked)}`,
+      )
       .join(" · ");
   }
   return String(val);
 }
 
-export function formatAuditPayload(jsonStr: string | null): {
+export function formatAuditPayload(
+  jsonStr: string | null,
+  isMasked = false,
+): {
   entries: FormattedAuditEntry[];
   rawPretty: string;
 } {
@@ -220,7 +254,7 @@ export function formatAuditPayload(jsonStr: string | null): {
           {
             key: "value",
             label: "Nilai",
-            value: formatScalarValue("value", parsed),
+            value: formatScalarValue("value", parsed, isMasked),
           },
         ],
         rawPretty,
@@ -239,14 +273,14 @@ export function formatAuditPayload(jsonStr: string | null): {
           entries.push({
             key: `${key}.${subKey}`,
             label: `${FIELD_LABELS[key] ?? humanizeFallback(key)} · ${FIELD_LABELS[subKey] ?? humanizeFallback(subKey)}`,
-            value: formatScalarValue(subKey, subVal),
+            value: formatScalarValue(subKey, subVal, isMasked),
           });
         }
       } else {
         entries.push({
           key,
           label: FIELD_LABELS[key] ?? humanizeFallback(key),
-          value: formatScalarValue(key, value),
+          value: formatScalarValue(key, value, isMasked),
         });
       }
     }
@@ -261,16 +295,55 @@ export function formatAuditPayload(jsonStr: string | null): {
 
 function PayloadDetailPanel({
   log,
+  isMasked,
   showRaw,
   onToggleRaw,
 }: {
   log: AuditLogDto;
+  isMasked: boolean;
   showRaw: boolean;
   onToggleRaw: () => void;
 }) {
-  const afterFormatted = useMemo(() => formatAuditPayload(log.afterJson), [log.afterJson]);
-  const beforeFormatted = useMemo(() => formatAuditPayload(log.beforeJson), [log.beforeJson]);
+  const afterFormatted = useMemo(
+    () => formatAuditPayload(log.afterJson, isMasked),
+    [log.afterJson, isMasked],
+  );
+  const beforeFormatted = useMemo(
+    () => formatAuditPayload(log.beforeJson, isMasked),
+    [log.beforeJson, isMasked],
+  );
   const hasPayload = Boolean(log.afterJson || log.beforeJson);
+
+  const { changedDiffs, unchangedEntries } = useMemo(() => {
+    if (beforeFormatted.entries.length === 0 || afterFormatted.entries.length === 0) {
+      return {
+        changedDiffs: [] as Array<{ key: string; label: string; before: string; after: string }>,
+        unchangedEntries: [] as FormattedAuditEntry[],
+      };
+    }
+    const beforeMap = new Map(beforeFormatted.entries.map((e) => [e.key, e]));
+    const afterMap = new Map(afterFormatted.entries.map((e) => [e.key, e]));
+    const allKeys = [...new Set([...beforeMap.keys(), ...afterMap.keys()])];
+    const diffs: Array<{ key: string; label: string; before: string; after: string }> = [];
+    const same: FormattedAuditEntry[] = [];
+
+    for (const key of allKeys) {
+      const b = beforeMap.get(key);
+      const a = afterMap.get(key);
+      const label = a?.label ?? b?.label ?? key;
+      const beforeVal = b?.value ?? "—";
+      const afterVal = a?.value ?? "—";
+      if (beforeVal !== afterVal) {
+        diffs.push({ key, label, before: beforeVal, after: afterVal });
+      } else if (a) {
+        same.push(a);
+      }
+    }
+    return { changedDiffs: diffs, unchangedEntries: same };
+  }, [beforeFormatted.entries, afterFormatted.entries]);
+
+  const hasDiffComparison =
+    beforeFormatted.entries.length > 0 && afterFormatted.entries.length > 0;
 
   return (
     <div className="space-y-4">
@@ -294,7 +367,7 @@ function PayloadDetailPanel({
 
         {hasPayload && (
           <Button variant="secondary" size="sm" onClick={onToggleRaw}>
-            {showRaw ? "Sembunyikan JSON Mentah" : "Lihat JSON Mentah"}
+            {showRaw ? "Sembunyikan JSON" : "Lihat JSON"}
           </Button>
         )}
       </div>
@@ -305,44 +378,84 @@ function PayloadDetailPanel({
         </p>
       ) : (
         <div className="space-y-4">
-          {beforeFormatted.entries.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
-                Sebelum Perubahan
-              </p>
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {beforeFormatted.entries.map((item) => (
-                  <div
-                    key={item.key}
-                    className="rounded-[12px] border border-[var(--border)] bg-[var(--card)] px-3 py-2"
-                  >
-                    <dt className="text-[11px] font-semibold text-[var(--muted-foreground)]">
-                      {item.label}
-                    </dt>
-                    <dd className="mt-0.5 text-xs font-semibold text-[var(--foreground)] break-words tabular-nums">
-                      {item.value}
-                    </dd>
+          {hasDiffComparison ? (
+            <>
+              <div className="space-y-2">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--color-text-accent)]">
+                  Perubahan Terdeteksi ({changedDiffs.length})
+                </p>
+                {changedDiffs.length === 0 ? (
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    Tidak ada nilai kolom yang berubah.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {changedDiffs.map((diff) => (
+                      <div
+                        key={diff.key}
+                        className="rounded-[10px] border border-[var(--color-accent)]/35 bg-[var(--card)] px-3.5 py-2.5"
+                      >
+                        <span className="block text-[11px] font-bold text-[var(--muted-foreground)]">
+                          {diff.label}
+                        </span>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums">
+                          <span className="rounded-[6px] bg-[var(--surface)] px-2 py-0.5 text-[var(--muted-foreground)] line-through">
+                            {diff.before}
+                          </span>
+                          <span aria-hidden="true" className="text-[var(--color-text-accent)]">
+                            →
+                          </span>
+                          <span className="rounded-[6px] bg-[var(--color-accent-muted)] px-2 py-0.5 font-bold text-[var(--foreground)]">
+                            {diff.after}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </dl>
-            </div>
-          )}
+                )}
+              </div>
 
-          {afterFormatted.entries.length > 0 && (
+              {unchangedEntries.length > 0 && (
+                <details className="rounded-[10px] border border-[var(--border)] bg-[var(--card)]/70 p-3">
+                  <summary className="cursor-pointer select-none text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+                    Lihat {unchangedEntries.length} kolom lain yang tidak berubah
+                  </summary>
+                  <dl className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {unchangedEntries.map((item) => (
+                      <div
+                        key={item.key}
+                        className="rounded-[8px] border border-[var(--border)] bg-[var(--card)] px-3 py-2"
+                      >
+                        <dt className="text-[11px] font-semibold text-[var(--muted-foreground)]">
+                          {item.label}
+                        </dt>
+                        <dd className="mt-0.5 break-words text-xs font-semibold tabular-nums text-[var(--foreground)]">
+                          {item.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
+            </>
+          ) : (
             <div className="space-y-2">
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
-                {beforeFormatted.entries.length > 0 ? "Sesudah Perubahan" : "Detail Aktivitas"}
+                Detail Aktivitas
               </p>
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {afterFormatted.entries.map((item) => (
+              <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {(afterFormatted.entries.length > 0
+                  ? afterFormatted.entries
+                  : beforeFormatted.entries
+                ).map((item) => (
                   <div
                     key={item.key}
-                    className="rounded-[12px] border border-[var(--border)] bg-[var(--card)] px-3 py-2"
+                    className="rounded-[10px] border border-[var(--border)] bg-[var(--card)] px-3 py-2"
                   >
                     <dt className="text-[11px] font-semibold text-[var(--muted-foreground)]">
                       {item.label}
                     </dt>
-                    <dd className="mt-0.5 text-xs font-semibold text-[var(--foreground)] break-words tabular-nums">
+                    <dd className="mt-0.5 break-words text-xs font-semibold tabular-nums text-[var(--foreground)]">
                       {item.value}
                     </dd>
                   </div>
@@ -356,15 +469,23 @@ function PayloadDetailPanel({
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted-foreground)]">
                 JSON Mentah
               </p>
-              {beforeFormatted.rawPretty && (
-                <pre className="overflow-x-auto rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-3 font-mono text-[11px] text-[var(--muted-foreground)] leading-relaxed">
-                  {`// beforeJson\n${beforeFormatted.rawPretty}`}
-                </pre>
-              )}
-              {afterFormatted.rawPretty && (
-                <pre className="overflow-x-auto rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-3 font-mono text-[11px] text-[var(--foreground)] leading-relaxed">
-                  {afterFormatted.rawPretty}
-                </pre>
+              {isMasked ? (
+                <p className="rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-3 text-xs text-[var(--muted-foreground)]">
+                  JSON mentah disembunyikan saat Mode Privasi aktif agar nominal tetap aman.
+                </p>
+              ) : (
+                <>
+                  {beforeFormatted.rawPretty && (
+                    <pre className="overflow-x-auto rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-3 font-mono text-[11px] leading-relaxed text-[var(--muted-foreground)]">
+                      {`// beforeJson\n${beforeFormatted.rawPretty}`}
+                    </pre>
+                  )}
+                  {afterFormatted.rawPretty && (
+                    <pre className="overflow-x-auto rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-3 font-mono text-[11px] leading-relaxed text-[var(--foreground)]">
+                      {afterFormatted.rawPretty}
+                    </pre>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -375,6 +496,7 @@ function PayloadDetailPanel({
 }
 
 export function AuditLogsTab() {
+  const { isMasked } = usePrivacyMode();
   const [offset, setOffset] = useState(0);
   const [selectedEntity, setSelectedEntity] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -505,7 +627,7 @@ export function AuditLogsTab() {
           description="Riwayat perubahan data penting akan tercatat secara otomatis di sini."
         />
       ) : filteredLogs.length === 0 ? (
-        <div className="rounded-[14px] border border-dashed border-[var(--border)] bg-[var(--surface)] p-6 text-center text-xs text-[var(--muted-foreground)]">
+        <div className="rounded-[12px] border border-dashed border-[var(--border)] bg-[var(--surface)] p-6 text-center text-xs text-[var(--muted-foreground)]">
           Tidak ada log yang cocok dengan pencarian &ldquo;{searchQuery}&rdquo; pada halaman ini.
         </div>
       ) : (
@@ -513,11 +635,14 @@ export function AuditLogsTab() {
           {/* Desktop Master-Detail Split View & Mobile Expandable List */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Master List */}
-            <div className="lg:col-span-5 divide-y divide-[var(--border)] rounded-[14px] border border-[var(--border)] overflow-hidden bg-[var(--card)]">
+            <div className="lg:col-span-5 divide-y divide-[var(--border)] rounded-[12px] border border-[var(--border)] overflow-hidden bg-[var(--card)]">
               {filteredLogs.map((log: AuditLogDto) => {
                 const isSelectedDesktop = activeLog?.id === log.id;
                 const isExpandedMobile = expandedMobileId === log.id;
-                const previewEntries = formatAuditPayload(log.afterJson ?? log.beforeJson).entries;
+                const previewEntries = formatAuditPayload(
+                  log.afterJson ?? log.beforeJson,
+                  isMasked,
+                ).entries;
                 const summaryLine = previewEntries
                   .slice(0, 2)
                   .map((item) => `${item.label}: ${item.value}`)
@@ -575,6 +700,7 @@ export function AuditLogsTab() {
                       <div className="lg:hidden border-t border-[var(--border)] bg-[var(--surface)] p-3.5">
                         <PayloadDetailPanel
                           log={log}
+                          isMasked={isMasked}
                           showRaw={showRawJson}
                           onToggleRaw={() => setShowRawJson((v) => !v)}
                         />
@@ -586,10 +712,11 @@ export function AuditLogsTab() {
             </div>
 
             {/* Desktop Detail Panel */}
-            <div className="hidden lg:block lg:col-span-7 lg:sticky lg:top-6 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-5">
+            <div className="hidden lg:block lg:col-span-7 lg:sticky lg:top-6 rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5">
               {activeLog ? (
                 <PayloadDetailPanel
                   log={activeLog}
+                  isMasked={isMasked}
                   showRaw={showRawJson}
                   onToggleRaw={() => setShowRawJson((v) => !v)}
                 />
@@ -610,17 +737,17 @@ export function AuditLogsTab() {
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
+                size="sm"
                 disabled={offset === 0}
                 onClick={() => setOffset((prev) => Math.max(0, prev - limit))}
-                className="min-h-[44px] rounded-[12px] px-3.5 text-xs font-bold"
               >
                 Sebelumnya
               </Button>
               <Button
                 variant="secondary"
+                size="sm"
                 disabled={offset + limit >= total}
                 onClick={() => setOffset((prev) => prev + limit)}
-                className="min-h-[44px] rounded-[12px] px-3.5 text-xs font-bold"
               >
                 Berikutnya
               </Button>

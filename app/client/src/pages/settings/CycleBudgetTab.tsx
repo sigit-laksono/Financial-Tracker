@@ -9,6 +9,7 @@ import { Button } from "../../components/UI";
 import { api, ApiError, type DashboardDto } from "../../lib/api";
 import { formatRupiah, parsePositiveInt } from "../../lib/format";
 import { budgetKeys } from "../../lib/queryKeys";
+import { usePrivacyMode } from "../../lib/usePrivacyMode";
 
 export function CycleBudgetTab({
   data,
@@ -18,6 +19,7 @@ export function CycleBudgetTab({
   onToast: (msg: string) => void;
 }) {
   const queryClient = useQueryClient();
+  const { isMasked } = usePrivacyMode();
 
   const [grossSalary, setGrossSalary] = useState(String(data.settings.grossSalary));
   const [payrollDeduction, setPayrollDeduction] = useState(String(data.settings.payrollDeduction));
@@ -159,29 +161,38 @@ export function CycleBudgetTab({
                   max={28}
                   isIntegerOnly
                   hasNumberSteppers
-                  description={`Periode aktif berjalan dari tanggal ${gajianStartDay} bulan ini sampai tanggal ${Math.max(1, gajianStartDay - 1)} bulan berikutnya.`}
+                  description={
+                    gajianStartDay === 1
+                      ? "Periode aktif berjalan dari tanggal 1 sampai akhir bulan."
+                      : `Periode aktif berjalan dari tanggal ${gajianStartDay} bulan ini sampai tanggal ${gajianStartDay - 1} bulan berikutnya.`
+                  }
                   width="100%"
                 />
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <RupiahInput
-              label="Gaji Bersih / Take-Home Pay (Rp)"
-              value={netSalary}
-              onChange={setNetSalary}
-            />
-            <RupiahInput
-              label="Gaji Kotor (Rp)"
-              value={grossSalary}
-              onChange={setGrossSalary}
-            />
-            <RupiahInput
-              label="Potongan Kantor (Rp)"
-              value={payrollDeduction}
-              onChange={setPayrollDeduction}
-            />
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <RupiahInput
+                label="Gaji Kotor (Rp)"
+                value={grossSalary}
+                onChange={setGrossSalary}
+              />
+              <RupiahInput
+                label="Potongan Kantor (Rp)"
+                value={payrollDeduction}
+                onChange={setPayrollDeduction}
+              />
+              <RupiahInput
+                label="Gaji Bersih / Take-Home Pay (Rp)"
+                value={netSalary}
+                onChange={setNetSalary}
+              />
+            </div>
+            <p className="text-xs text-[var(--color-text-secondary)]">
+              Dipakai sebagai nilai default saat mencatat pemasukan lewat tombol Catat Gajian.
+            </p>
           </div>
 
           <Selector
@@ -193,7 +204,7 @@ export function CycleBudgetTab({
               { value: "", label: "Otomatis (Dompet Bank Utama)" },
               ...activeLiquidWallets.map((w) => ({
                 value: String(w.id),
-                label: `${w.name} (${w.role === "savings" ? "Tabungan" : "Harian"}) · Saldo: ${formatRupiah(w.balance)}`,
+                label: `${w.name} (${w.role === "savings" ? "Tabungan" : "Harian"}) · Saldo: ${formatRupiah(w.balance, isMasked)}`,
               })),
             ]}
           />

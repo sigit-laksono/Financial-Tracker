@@ -4,35 +4,34 @@
 @import "tailwindcss/preflight.css" layer(base);
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
-@import "@astryxdesign/theme-neutral/theme.css";
-@import "@astryxdesign/theme-neutral/fonts.css";
 @import "@astryxdesign/core/tailwind-theme.css";
 @import "tailwindcss/utilities.css" layer(utilities);
 
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
-:root {
-  /* Legacy token bridge mapped directly to Astryx Neutral tokens */
-  --background: var(--color-background-body, #f1f1f1);
+:root,
+[data-astryx-theme] {
+  /* Legacy token bridge mapped directly to Astryx UANG Bento tokens */
+  --background: var(--color-background-body, #ecefe9);
   --card: var(--color-background-card, #ffffff);
-  --surface: var(--color-background-muted, #f1f1f1);
-  --hero: var(--color-background-inverted, #1b1b1b);
+  --surface: var(--color-background-surface, #f3f5f1);
+  --hero: var(--color-accent, #61a054);
   --hero-foreground: var(--color-on-accent, #ffffff);
   --hero-muted: light-dark(#c6c6c6, #525252);
   --hero-bg: var(--color-background-card, #ffffff);
   --hero-card-foreground: var(--color-text-primary, #000000);
   --hero-card-muted: var(--color-text-secondary, #474747);
   --hero-border: var(--color-border-emphasized, #d4d4d4);
-  --hero-surface: var(--color-background-muted, #f1f1f1);
+  --hero-surface: var(--color-background-surface, #f3f5f1);
   --hero-inner-border: var(--color-border, #00000014);
   --border: var(--color-border, #00000014);
   --control-border: var(--color-border-control, #d4d4d4);
   --foreground: var(--color-text-primary, #000000);
   --muted-foreground: var(--color-text-secondary, #474747);
-  --primary: var(--color-accent, #1b1b1b);
+  --primary: var(--color-text-accent, #3f7d33);
   --primary-foreground: var(--color-on-accent, #ffffff);
-  --primary-solid: var(--color-accent, #1b1b1b);
-  --primary-solid-hover: light-dark(#303030, #dcdcdc);
+  --primary-solid: var(--color-accent, #61a054);
+  --primary-solid-hover: light-dark(#519045, #8abb80);
   --primary-solid-foreground: var(--color-on-accent, #ffffff);
   --highlight: var(--color-warning, #ffce2f);
   --highlight-foreground: var(--color-on-warning, #111111);
@@ -50,32 +49,34 @@
 }
 
 .dark,
-html[data-theme="dark"] {
-  --background: var(--color-background-body, #1b1b1b);
-  --card: var(--color-background-card, #1b1b1b);
-  --surface: var(--color-background-surface, #262626);
-  --hero: var(--color-background-inverted, #ffffff);
-  --hero-foreground: var(--color-on-accent, #111111);
+html[data-theme="dark"],
+.dark [data-astryx-theme],
+html[data-theme="dark"] [data-astryx-theme] {
+  --background: var(--color-background-body, #050507);
+  --card: var(--color-background-card, #15151a);
+  --surface: var(--color-background-surface, #1d1d23);
+  --hero: var(--color-accent, #7aae6f);
+  --hero-foreground: var(--color-on-accent, #021600);
   --hero-muted: #525252;
-  --hero-bg: var(--color-background-card, #1b1b1b);
+  --hero-bg: var(--color-background-card, #15151a);
   --hero-card-foreground: var(--color-text-primary, #ffffff);
-  --hero-card-muted: var(--color-text-secondary, #c6c6c6);
-  --hero-border: var(--color-border-emphasized, #525252);
-  --hero-surface: var(--color-background-surface, #262626);
-  --hero-inner-border: var(--color-border, #ffffff1a);
-  --border: var(--color-border, #ffffff1a);
+  --hero-card-muted: var(--color-text-secondary, #a8a8b3);
+  --hero-border: var(--color-border-emphasized, #ffffff24);
+  --hero-surface: var(--color-background-surface, #1d1d23);
+  --hero-inner-border: var(--color-border, #ffffff14);
+  --border: var(--color-border, #ffffff14);
   --control-border: var(--color-border-control, #525252);
   --foreground: var(--color-text-primary, #ffffff);
-  --muted-foreground: var(--color-text-secondary, #c6c6c6);
-  --primary: var(--color-accent, #f1f1f1);
-  --primary-foreground: var(--color-on-accent, #111111);
-  --primary-solid: var(--color-accent, #f1f1f1);
-  --primary-solid-hover: #dcdcdc;
-  --primary-solid-foreground: var(--color-on-accent, #111111);
+  --muted-foreground: var(--color-text-secondary, #a8a8b3);
+  --primary: var(--color-text-accent, #8abb80);
+  --primary-foreground: var(--color-on-accent, #021600);
+  --primary-solid: var(--color-accent, #7aae6f);
+  --primary-solid-hover: #8abb80;
+  --primary-solid-foreground: var(--color-on-accent, #021600);
   --highlight: var(--color-warning, #ffce2f);
   --highlight-foreground: var(--color-on-warning, #111111);
   --highlight-text: var(--color-text-warning, #eec448);
-  --soft: var(--color-neutral, #ffffff1a);
+  --soft: var(--color-neutral, #ffffff16);
   --soft-foreground: var(--color-text-primary, #ffffff);
   --destructive: var(--color-error, #ff705d);
   --destructive-foreground: var(--color-on-error, #111111);
@@ -122,10 +123,63 @@ html[data-theme="dark"] {
   font-feature-settings:
     "tnum" 1,
     "lnum" 1;
-  font-size: clamp(0.875rem, 3.8vw, 1.125rem);
+  font-size: clamp(0.95rem, 3.8vw, 1.25rem);
   line-height: 1.25;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
+}
+
+.bento-kpi-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings:
+    "tnum" 1,
+    "lnum" 1;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+.bento-card-lift {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.bento-card-lift:hover {
+  transform: translateY(-2px);
+}
+
+@layer components {
+  /* Josjis-inspired SideNav section headers, spacing, and active squircle pill */
+  .astryx-side-nav-heading {
+    margin-bottom: 10px;
+  }
+
+  .astryx-side-nav-section:first-of-type {
+    margin-top: 8px;
+  }
+
+  .astryx-side-nav-section > div:first-child {
+    padding-bottom: 6px;
+  }
+
+  .astryx-side-nav-section > div:first-child span[id$="-title"] {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: light-dark(#767c74, #6c6f7b);
+  }
+
+  .astryx-side-nav-section > div:last-child {
+    gap: 4px;
+  }
+
+  .astryx-side-nav-item[data-selected="selected"]:hover {
+    background-color: var(--color-accent);
+    filter: brightness(1.04);
+  }
 }
 
 .no-scrollbar {
