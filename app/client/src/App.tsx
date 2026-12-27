@@ -636,20 +636,30 @@ export function App() {
     );
   };
 
+  const navIconClass = sideNavCollapsed ? "w-5 h-5" : "w-4 h-4";
+
   const primaryNavItems: Array<{ id: TabId; label: string; icon: ReactNode }> = [
-    { id: "overview", label: "Ringkasan", icon: <OverviewIcon className="w-4 h-4" /> },
-    { id: "wallets", label: "Dompet", icon: <WalletIcon className="w-4 h-4" /> },
-    { id: "transactions", label: "Transaksi", icon: <TransactionsIcon className="w-4 h-4" /> },
+    { id: "overview", label: "Ringkasan", icon: <OverviewIcon className={navIconClass} /> },
+    { id: "wallets", label: "Dompet", icon: <WalletIcon className={navIconClass} /> },
+    {
+      id: "transactions",
+      label: "Transaksi",
+      icon: <TransactionsIcon className={navIconClass} />,
+    },
   ];
 
   const planningNavItems: Array<{ id: TabId; label: string; icon: ReactNode }> = [
-    { id: "budget", label: "Anggaran", icon: <BudgetIcon className="w-4 h-4" /> },
-    { id: "goals", label: "Target & Goals", icon: <GoalsIcon className="w-4 h-4" /> },
+    { id: "budget", label: "Anggaran", icon: <BudgetIcon className={navIconClass} /> },
+    { id: "goals", label: "Target & Goals", icon: <GoalsIcon className={navIconClass} /> },
   ];
 
   const portfolioNavItems: Array<{ id: TabId; label: string; icon: ReactNode }> = [
-    { id: "assets", label: "Aset & Net Worth", icon: <AssetIcon className="w-4 h-4" /> },
-    { id: "debts", label: "Kartu & Utang", icon: <CardDebtIcon className="w-4 h-4" /> },
+    {
+      id: "assets",
+      label: "Aset & Net Worth",
+      icon: <AssetIcon className={navIconClass} />,
+    },
+    { id: "debts", label: "Kartu & Utang", icon: <CardDebtIcon className={navIconClass} /> },
   ];
 
   const brandMark = (
@@ -744,7 +754,7 @@ export function App() {
       <SideNavSection title="Sistem">
         <SideNavItem
           label="Pengaturan"
-          icon={<SettingsIcon className="w-4 h-4" />}
+          icon={<SettingsIcon className={navIconClass} />}
           isSelected={tab === "settings"}
           onClick={() => setTab("settings")}
           endContent={!pinConfigured ? <Badge tone="highlight">PIN</Badge> : undefined}
